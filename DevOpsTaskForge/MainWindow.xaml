@@ -1,0 +1,349 @@
+<Window x:Class="AdoMyTasks.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:AdoMyTasks.Theming;assembly=DevOpsTaskForge.Theming"
+        Title="DevOps Task Forge" Height="720" Width="1440" MinWidth="960" MinHeight="420"
+        Background="{l:Th #F5F6F8}" Foreground="{l:Th #1F2328}" FontFamily="Segoe UI" FontSize="13"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVis"/>
+
+        <Style x:Key="CellCombo" TargetType="ComboBox">
+            <Setter Property="Margin" Value="4,3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <EventSetter Event="PreviewMouseWheel" Handler="Combo_PreviewMouseWheel"/>
+        </Style>
+
+        <Style x:Key="CellNumber" TargetType="TextBox">
+            <Setter Property="Margin" Value="4,3"/>
+            <Setter Property="Padding" Value="4,3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="BorderBrush" Value="{l:Th #D5D9E0}"/>
+            <Setter Property="Background" Value="{l:Th #FFFFFF}"/>
+            <Setter Property="Foreground" Value="{l:Th #1F2328}"/>
+            <Setter Property="CaretBrush" Value="{l:Th #1F2328}"/>
+            <Setter Property="MaxLength" Value="10"/>
+            <EventSetter Event="GotKeyboardFocus" Handler="Number_GotFocus"/>
+        </Style>
+
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Toolbar -->
+        <Border DockPanel.Dock="Top" Background="{l:Th #FFFFFF}" BorderBrush="{StaticResource Line}"
+                BorderThickness="0,0,0,1" Padding="16,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="100*" MaxWidth="640"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="DevOps Task Forge" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="OrgText" Margin="10,3,0,0" Foreground="{StaticResource Muted}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+                <Grid Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center">
+                    <TextBox x:Name="SearchBox" Padding="6,5" BorderBrush="{l:Th #C9CED6}"
+                             TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown"
+                             ToolTip="Filters your list by title, ID, type, project, state or iteration. Type a work item ID and press Enter to open any work item, even one that is not assigned to you."/>
+                    <TextBlock x:Name="SearchHint" IsHitTestVisible="False" Margin="9,0,8,0"
+                               VerticalAlignment="Center" Foreground="{l:Th #98A2B3}" TextTrimming="CharacterEllipsis"
+                               Text="Filter by title, ID, type, project, state… or type an ID + Enter to open any item"/>
+                </Grid>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="OpenIdBtn" Style="{StaticResource Btn}" Visibility="Collapsed"
+                            Click="OpenId_Click" ToolTip="Open this work item, even if it is not assigned to you (Enter)"/>
+                    <CheckBox x:Name="ShowClosed" Content="Show closed" Margin="16,0,8,0"
+                              VerticalAlignment="Center" Click="ShowClosed_Click"/>
+                </StackPanel>
+                <StackPanel Grid.Column="4" Orientation="Horizontal">
+                    <Button x:Name="GraphBtn" Content="Dependency graph" Style="{StaticResource Btn}"
+                            Click="Graph_Click" ToolTip="Show how your work items are linked to each other and to other work"/>
+                    <Button x:Name="RefreshBtn" Content="Refresh" Style="{StaticResource Btn}"
+                            Click="Refresh_Click" ToolTip="Reload from Azure DevOps (F5)"/>
+                    <Button x:Name="DiscardBtn" Content="Discard" Style="{StaticResource Btn}"
+                            Click="Discard_Click" IsEnabled="False"/>
+                    <Button x:Name="SaveBtn" Content="Save" Style="{StaticResource PrimaryBtn}"
+                            Click="Save_Click" IsEnabled="False" ToolTip="Save changes to Azure DevOps (Ctrl+S)"/>
+                    <Button x:Name="SettingsBtn" Style="{StaticResource Btn}" Click="Options_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="ConnDot" Width="8" Height="8" Fill="{l:Th #B2B2B2}" Margin="0,1,7,0"
+                                     VerticalAlignment="Center"/>
+                            <TextBlock Text="Options…"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Which tasks, and filters over the loaded list -->
+        <Border DockPanel.Dock="Top" Background="{l:Th #FAFBFC}" BorderBrush="{StaticResource Line}"
+                BorderThickness="0,0,0,1" Padding="16,7">
+            <DockPanel LastChildFill="False">
+                <TextBlock x:Name="CountText" DockPanel.Dock="Right" Foreground="{StaticResource Muted}"
+                           VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Show" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="ModeBox" Width="180" SelectedIndex="0" SelectionChanged="Mode_Changed"
+                              ToolTip="Whose work items to load">
+                        <ComboBoxItem Content="Assigned to me"/>
+                        <ComboBoxItem Content="Not assigned to me"/>
+                    </ComboBox>
+                    <Border Width="1" Background="{StaticResource Line}" Margin="16,2,16,2"/>
+                    <TextBlock Text="Filter" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="ProjectFilter" Width="170" Margin="0,0,8,0" SelectionChanged="Filter_Changed"/>
+                    <ComboBox x:Name="StateFilter" Width="130" Margin="0,0,8,0" SelectionChanged="Filter_Changed"/>
+                    <ComboBox x:Name="TypeFilter" Width="140" Margin="0,0,8,0" SelectionChanged="Filter_Changed"/>
+                    <ComboBox x:Name="AssigneeFilter" Width="190" Margin="0,0,8,0" SelectionChanged="Filter_Changed"
+                              Visibility="Collapsed"/>
+                    <Button x:Name="ClearFiltersBtn" Content="Clear filters" Style="{StaticResource Btn}" Margin="4,0,0,0"
+                            Padding="10,4" Click="ClearFilters_Click" Visibility="Collapsed"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom" Background="{l:Th #FFFFFF}" BorderBrush="{StaticResource Line}"
+                BorderThickness="0,1,0,0" Padding="16,6">
+            <TextBlock x:Name="StatusText" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+        </Border>
+
+        <Grid>
+            <DataGrid x:Name="ItemsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{l:Th #ECEEF1}" BorderThickness="0" Background="{l:Th #FFFFFF}"
+                      RowBackground="{l:Th #FFFFFF}" MinRowHeight="34" SelectionMode="Single"
+                      SelectionUnit="FullRow" VirtualizingPanel.VirtualizationMode="Standard"
+                      HorizontalScrollBarVisibility="Auto">
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Padding" Value="8,8"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Foreground" Value="{l:Th #475467}"/>
+                        <Setter Property="Background" Value="{l:Th #FAFBFC}"/>
+                        <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="Foreground" Value="{l:Th #1F2328}"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                    </Style>
+                </DataGrid.CellStyle>
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{l:Th #F6F8FA}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                                <Setter Property="Background" Value="{l:Th #FFF8E1}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding HasError}" Value="True">
+                                <Setter Property="Background" Value="{l:Th #FDECEC}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="26" CanUserResize="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Marker}" ToolTip="{Binding MarkerTip}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{l:Th #D98E00}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                    <Setter Property="Foreground" Value="{l:Th #C62828}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="ID" Width="72" SortMemberPath="Id">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Style="{StaticResource CellText}">
+                                    <Hyperlink Click="Id_Click" ToolTip="Open details"
+                                               Foreground="{StaticResource Accent}" TextDecorations="{x:Null}">
+                                        <Run Text="{Binding Id, Mode=OneWay}"/>
+                                    </Hyperlink>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Type" Width="100" SortMemberPath="Type">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Type}" Style="{StaticResource CellText}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Title" Width="*" MinWidth="200" SortMemberPath="Title">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock ToolTip="{Binding Title}" Style="{StaticResource CellText}">
+                                    <Hyperlink Click="Id_Click" Foreground="{l:Th #1F2328}" TextDecorations="{x:Null}">
+                                        <Run Text="{Binding Title, Mode=OneWay}"/>
+                                    </Hyperlink>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Project" Width="130" SortMemberPath="Project">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Project}" ToolTip="{Binding Iteration}"
+                                           Foreground="{StaticResource Muted}" Style="{StaticResource CellText}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn x:Name="AssignedCol" Header="Assigned to" Width="150" SortMemberPath="AssignedTo"
+                                            Visibility="Collapsed">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding AssignedToText}" Style="{StaticResource CellText}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="State" Width="120" SortMemberPath="State">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ComboBox ItemsSource="{Binding StateOptions}" Style="{DynamicResource CellCombo}"
+                                          SelectedItem="{Binding State, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Story points" Width="92" SortMemberPath="StoryPoints.Value">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <DockPanel Visibility="{Binding HasStoryPoints, Converter={StaticResource BoolVis}}">
+                                <TextBox Text="{Binding StoryPoints.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource CellNumber}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding StoryPoints.IsValid}" Value="False">
+                                                    <Setter Property="BorderBrush" Value="{l:Th #C62828}"/>
+                                                    <Setter Property="Background" Value="{l:Th #FDECEC}"/>
+                                                    <Setter Property="ToolTip" Value="Enter a number, or leave empty"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                </DockPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Estimate" Width="236" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="Estimate story points with Claude" Click="Estimate_Click" Style="{StaticResource Btn}"
+                                        Padding="8,2" Margin="6,3" FontSize="12" ToolTip="{Binding EstimateTip}"
+                                        Visibility="{Binding CanEstimate, Converter={StaticResource BoolVis}}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Remaining (h)" Width="100" SortMemberPath="RemainingWork.Value">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding RemainingWork.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         Visibility="{Binding HasRemaining, Converter={StaticResource BoolVis}}">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource CellNumber}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RemainingWork.IsValid}" Value="False">
+                                                    <Setter Property="BorderBrush" Value="{l:Th #C62828}"/>
+                                                    <Setter Property="Background" Value="{l:Th #FDECEC}"/>
+                                                    <Setter Property="ToolTip" Value="Enter a number of hours, or leave empty"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Completed (h)" Width="104" SortMemberPath="CompletedWork.Value">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding CompletedWork.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         Visibility="{Binding HasCompleted, Converter={StaticResource BoolVis}}">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource CellNumber}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CompletedWork.IsValid}" Value="False">
+                                                    <Setter Property="BorderBrush" Value="{l:Th #C62828}"/>
+                                                    <Setter Property="Background" Value="{l:Th #FDECEC}"/>
+                                                    <Setter Property="ToolTip" Value="Enter a number of hours, or leave empty"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn x:Name="ActiveCol" Header="Hours since started" Width="190" SortMemberPath="ActiveHours">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Set hours" Click="SetHours_Click"
+                                            Style="{StaticResource Btn}" Padding="8,2" Margin="0,3,6,3" FontSize="12"
+                                            ToolTip="{Binding SetHoursTip}"
+                                            Visibility="{Binding CanSetHours, Converter={StaticResource BoolVis}}"/>
+                                    <TextBlock Text="{Binding ActiveText}" ToolTip="{Binding ActiveTip}"
+                                               TextAlignment="Right" Foreground="{StaticResource Muted}"
+                                               Style="{StaticResource CellText}"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Shown until a connection is configured -->
+            <Border x:Name="ConnectPanel" Background="{l:Th #F5F6F8}" Visibility="Collapsed">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+                    <TextBlock Text="Connect to Azure DevOps" FontSize="20" FontWeight="SemiBold"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Margin="0,10,0,18" TextWrapping="Wrap" TextAlignment="Center"
+                               Foreground="{StaticResource Muted}"
+                               Text="Enter your organisation and a Personal Access Token to see the work items assigned to you."/>
+                    <Button Content="Set up connection" Style="{StaticResource PrimaryBtn}" Margin="0"
+                            HorizontalAlignment="Center" Click="Settings_Click"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

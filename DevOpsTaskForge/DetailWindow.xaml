@@ -1,0 +1,74 @@
+<Window x:Class="AdoMyTasks.DetailWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:AdoMyTasks.Theming;assembly=DevOpsTaskForge.Theming"
+        Title="Work item" Height="780" Width="1180" MinWidth="820" MinHeight="420"
+        Background="{l:Th #FFFFFF}" Foreground="{l:Th #1F2328}" FontFamily="Segoe UI" FontSize="13"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+    <DockPanel>
+        <!-- Header -->
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="ActiveBtn" Content="Active" Tag="Active" Style="{StaticResource Btn}"
+                            Click="SetState_Click" IsEnabled="False" ToolTipService.ShowOnDisabled="True"/>
+                    <Button x:Name="ResolveBtn" Content="Resolve" Tag="Resolved" Style="{StaticResource Btn}"
+                            Click="SetState_Click" IsEnabled="False" ToolTipService.ShowOnDisabled="True"/>
+                    <Button x:Name="CloseBtn" Content="Close" Tag="Closed" Style="{StaticResource Btn}"
+                            Click="SetState_Click" IsEnabled="False" ToolTipService.ShowOnDisabled="True"/>
+                    <Border Width="1" Background="{StaticResource Line}" Margin="10,4,2,4"/>
+                    <Button x:Name="EstimateBtn" Content="Estimate story points with Claude" Style="{StaticResource Btn}"
+                            Click="Estimate_Click" IsEnabled="False"
+                            ToolTip="Ask Claude to estimate hours and story points for this item. Sends its title, description and discussion to Claude."/>
+                    <Button x:Name="GraphBtn" Content="Dependency graph" Style="{StaticResource Btn}"
+                            Click="Graph_Click" IsEnabled="False"/>
+                    <Button x:Name="BrowserBtn" Content="Open in Azure DevOps" Style="{StaticResource Btn}"
+                            Click="Browser_Click" IsEnabled="False"/>
+                    <Button Content="Refresh" Style="{StaticResource Btn}" Click="Refresh_Click"/>
+                </StackPanel>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Border x:Name="TypeStrip" Width="4" Height="14" CornerRadius="2" Margin="0,0,8,0"
+                                VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TypeText" Foreground="{StaticResource Muted}" Text="Loading…"/>
+                    </StackPanel>
+                    <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"
+                               Margin="0,4,16,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="370"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Description, other long text fields and the discussion -->
+            <DockPanel Grid.Column="0">
+                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
+                        Padding="20,10">
+                    <DockPanel>
+                        <Button x:Name="CommentBtn" DockPanel.Dock="Right" Content="Add comment"
+                                Style="{StaticResource PrimaryBtn}" VerticalAlignment="Bottom"
+                                Click="AddComment_Click" IsEnabled="False"/>
+                        <TextBox x:Name="CommentBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="32"
+                                 MaxHeight="120" Padding="6,5" BorderBrush="{l:Th #C9CED6}"
+                                 VerticalScrollBarVisibility="Auto" TextChanged="CommentBox_TextChanged"
+                                 ToolTip="Write a comment for the discussion"/>
+                    </DockPanel>
+                </Border>
+                <FlowDocumentScrollViewer x:Name="DocViewer" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled" IsSelectionEnabled="True"/>
+            </DockPanel>
+
+            <!-- Details, development, related work -->
+            <Border Grid.Column="1" Background="{l:Th #FAFBFC}" BorderBrush="{StaticResource Line}"
+                    BorderThickness="1,0,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="Side" Margin="18,14,18,18"/>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

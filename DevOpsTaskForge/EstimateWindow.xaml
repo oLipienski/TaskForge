@@ -1,0 +1,78 @@
+<Window x:Class="AdoMyTasks.EstimateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:AdoMyTasks.Theming;assembly=DevOpsTaskForge.Theming"
+        Title="Estimate" Width="560" SizeToContent="Height" MaxHeight="760" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="{l:Th #FFFFFF}" Foreground="{l:Th #1F2328}" FontFamily="Segoe UI" FontSize="13"
+        UseLayoutRounding="True">
+    <DockPanel Margin="24,20,24,20">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="TypeText" Foreground="{StaticResource Muted}"/>
+            <TextBlock x:Name="TitleText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <!-- Buttons -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,20,0,0" LastChildFill="False">
+            <Button x:Name="ApplyBtn" DockPanel.Dock="Right" Content="Use these values" IsEnabled="False"
+                    Style="{StaticResource PrimaryBtn}" Click="Apply_Click"
+                    ToolTip="Put these numbers into the item's Original (h) and Story points. Nothing is sent to Azure DevOps until you press Save in the main window."/>
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Style="{StaticResource Btn}"
+                    Click="Close_Click"/>
+            <Button x:Name="AgainBtn" DockPanel.Dock="Left" Content="Estimate again" Margin="0" IsEnabled="False"
+                    Style="{StaticResource Btn}" Click="Again_Click"/>
+        </DockPanel>
+
+        <TextBlock x:Name="FootText" DockPanel.Dock="Bottom" Margin="0,16,0,0" FontSize="12"
+                   Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+
+        <Grid Margin="0,18,0,0">
+            <!-- Waiting -->
+            <StackPanel x:Name="BusyPanel">
+                <TextBlock x:Name="BusyText" Text="Reading the work item…" Foreground="{StaticResource Muted}"/>
+                <ProgressBar IsIndeterminate="True" Height="4" Margin="0,10,0,6" BorderThickness="0"
+                             Foreground="{StaticResource Accent}" Background="{l:Th #ECEEF1}"/>
+            </StackPanel>
+
+            <!-- Problem -->
+            <TextBlock x:Name="ErrorText" Foreground="{l:Th #C62828}" TextWrapping="Wrap" Visibility="Collapsed"/>
+
+            <!-- Result -->
+            <ScrollViewer x:Name="ResultPanel" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel>
+                            <TextBlock Text="Hours" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="HoursBox" Width="120" FontSize="26" FontWeight="SemiBold" Padding="8,2"
+                                     BorderBrush="{l:Th #C9CED6}" MaxLength="8" TextChanged="Value_TextChanged"
+                                     GotKeyboardFocus="Value_GotFocus"
+                                     ToolTip="Claude's estimate. Change it if you disagree."/>
+                        </StackPanel>
+                        <StackPanel Margin="20,0,0,0">
+                            <TextBlock Text="Story points" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="PointsBox" Width="120" FontSize="26" FontWeight="SemiBold" Padding="8,2"
+                                     BorderBrush="{l:Th #C9CED6}" MaxLength="8" TextChanged="Value_TextChanged"
+                                     GotKeyboardFocus="Value_GotFocus"
+                                     ToolTip="Claude's estimate. Change it if you disagree."/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="RangeText" Foreground="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TargetText" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                               Margin="0,4,0,0"/>
+                    <TextBlock Text="Why" FontWeight="SemiBold" Margin="0,16,0,4"/>
+                    <TextBlock x:Name="ReasonText" TextWrapping="Wrap" LineHeight="19"/>
+                    <TextBlock x:Name="AssumeHead" Text="Assumptions" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                    <ItemsControl x:Name="AssumeList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,3">
+                                    <TextBlock DockPanel.Dock="Left" Text="•" Margin="2,0,8,0"/>
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" LineHeight="19"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -1,0 +1,8 @@
+<Project>
+  <!-- Build files go to a short path under the temp folder: inside a deeply nested folder they can
+       exceed Windows' 260-character path limit, which breaks the build without a clear error. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$([System.IO.Path]::GetTempPath())dtf\$(MSBuildProjectName)\obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$([System.IO.Path]::GetTempPath())dtf\$(MSBuildProjectName)\bin\</BaseOutputPath>
+  </PropertyGroup>
+</Project>
