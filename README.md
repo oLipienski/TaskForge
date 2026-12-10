@@ -15,12 +15,12 @@ A Windows desktop app for working with Azure DevOps work items: see what is assi
 
 ## Install
 
-Download the latest zip from [Releases](../../releases):
+Download the latest exe from [Releases](../../releases):
 
-- `DevOpsTaskForge-<version>-win-x64.zip` runs on any 64-bit Windows 10/11 PC with nothing else to install.
-- `DevOpsTaskForge-<version>-win-x64-needs-dotnet11.zip` is much smaller but needs the [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/11.0).
+- `DevOpsTaskForge-<version>.exe` runs on any 64-bit Windows 10/11 PC with nothing else to install.
+- `DevOpsTaskForge-<version>-needs-dotnet11.exe` is much smaller but needs the [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/11.0).
 
-Unzip and run `DevOpsTaskForge.exe`. The app is not code-signed, so Windows SmartScreen may ask for confirmation the first time.
+Run it from wherever you like. The app is not code-signed, so Windows SmartScreen may ask for confirmation the first time.
 
 ## First start
 
@@ -57,7 +57,7 @@ Intermediate build files go to a short folder under `%TEMP%\dtf` (see `Directory
 
 ## Release
 
-Push a tag such as `v1.2.0.0`. The [release workflow](.github/workflows/release.yml) builds both versions and publishes a GitHub release with the two zips.
+Push a tag such as `v1.2.0.0`. The [release workflow](.github/workflows/release.yml) builds both versions and publishes a GitHub release with the two exes.
 
 ## Project layout
 

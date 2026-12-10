@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag like v1.0.0.0 builds the app and publishes a GitHub release with both downloads.
+# Pushing a tag like v1.0.0.0 builds the app and publishes a GitHub release with both exes.
 on:
   push:
     tags:
@@ -41,12 +41,13 @@ jobs:
           -p:PublishSingleFile=true -p:DebugType=none
           -p:Version=${{ steps.version.outputs.version }} -o out/small
 
-      - name: Zip
+      # The exes are attached as they are, named so the two can sit side by side.
+      - name: Name the downloads
         shell: pwsh
         run: |
           $v = "${{ steps.version.outputs.version }}"
-          Compress-Archive -Path out/standalone/DevOpsTaskForge.exe -DestinationPath "DevOpsTaskForge-$v-win-x64.zip"
-          Compress-Archive -Path out/small/DevOpsTaskForge.exe -DestinationPath "DevOpsTaskForge-$v-win-x64-needs-dotnet11.zip"
+          Copy-Item out/standalone/DevOpsTaskForge.exe "DevOpsTaskForge-$v.exe"
+          Copy-Item out/small/DevOpsTaskForge.exe "DevOpsTaskForge-$v-needs-dotnet11.exe"
 
       - name: Create release
         shell: pwsh
@@ -55,11 +56,11 @@ jobs:
         run: |
           $v = "${{ steps.version.outputs.version }}"
           $notes = @"
-          **DevOpsTaskForge-$v-win-x64.zip**: runs on any 64-bit Windows 10/11 PC, nothing else to install.
+          **DevOpsTaskForge-$v.exe**: runs on any 64-bit Windows 10/11 PC, nothing else to install.
 
-          **DevOpsTaskForge-$v-win-x64-needs-dotnet11.zip**: much smaller, needs the .NET 11 Desktop Runtime.
+          **DevOpsTaskForge-$v-needs-dotnet11.exe**: much smaller, needs the .NET 11 Desktop Runtime.
 
           The app is not code-signed, so Windows SmartScreen may ask for confirmation on first run.
           "@
           gh release create "${{ github.ref_name }}" --title "DevOps Task Forge $v" --notes $notes `
-            "DevOpsTaskForge-$v-win-x64.zip" "DevOpsTaskForge-$v-win-x64-needs-dotnet11.zip"
+            "DevOpsTaskForge-$v.exe" "DevOpsTaskForge-$v-needs-dotnet11.exe"
