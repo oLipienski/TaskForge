@@ -62,5 +62,9 @@ jobs:
 
           The app is not code-signed, so Windows SmartScreen may ask for confirmation on first run.
           "@
+          # Re-pushing a tag replaces that version's release instead of failing.
+          gh release view "${{ github.ref_name }}" *> $null
+          if ($LASTEXITCODE -eq 0) { gh release delete "${{ github.ref_name }}" --yes }
+          $global:LASTEXITCODE = 0
           gh release create "${{ github.ref_name }}" --title "DevOps Task Forge $v" --notes $notes `
             "DevOpsTaskForge-$v.exe" "DevOpsTaskForge-$v-needs-dotnet11.exe"
