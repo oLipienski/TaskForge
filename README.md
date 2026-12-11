@@ -12,7 +12,7 @@ A Windows desktop app for working with Azure DevOps work items: see what is assi
 - **Hours annotations**: for every task that has been Active, the app saves how the figure was reached (hours inside working time, minus lunch, minus meetings). The annotation stays on your PC and is never posted to Azure DevOps.
 - **Meetings from your calendar**: paste the link of your published Outlook calendar once and meeting time, Teams meetings included, is no longer counted as work.
 - **Estimates from Claude**: story points and hours for an item, editable before you apply them.
-- **Dependency graph** of parent/child, predecessor/successor and related links.
+- **Dependency graph** of parent/child, predecessor/successor and related links. Select several rows in the list (Ctrl+click or Shift+click) to graph only those.
 - **Options**: your working hours and days, the lunch break, the calendar link, dark mode, and the connection.
 - **Updates**: the app finds new releases on GitHub and installs them with one click.
 

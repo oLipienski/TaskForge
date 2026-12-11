@@ -22,6 +22,8 @@ public partial class GraphWindow : Window
     private readonly IReadOnlyCollection<int> _seeds;
     private readonly int _hops;
     private readonly bool _seedsAreMine;
+    /// <summary>True when the graph is of a hand-picked set: every one is drawn, linked or not.</summary>
+    private readonly bool _onlySeeds;
     private readonly List<(GEdge Edge, Path Line, Polygon? Arrow, double Thickness)> _drawn = [];
     private GraphData? _data;
     private Size _size;
@@ -29,13 +31,15 @@ public partial class GraphWindow : Window
     private Point? _panStart;
     private Point _panOrigin;
 
-    public GraphWindow(AdoClient client, IReadOnlyCollection<int> seeds, int hops, string caption, bool seedsAreMine)
+    public GraphWindow(AdoClient client, IReadOnlyCollection<int> seeds, int hops, string caption, bool seedsAreMine,
+        bool onlySeeds = false)
     {
         InitializeComponent();
         _client = client;
         _seeds = seeds;
         _hops = hops;
         _seedsAreMine = seedsAreMine;
+        _onlySeeds = onlySeeds;
         CaptionText.Text = caption;
         Title = "Dependency graph – " + caption;
         Loaded += async (_, _) => await LoadAsync();
@@ -85,7 +89,7 @@ public partial class GraphWindow : Window
 
         // Only items that take part in a visible link are drawn (plus the item the graph is about).
         var shown = edges.SelectMany(e => new[] { e.From, e.To }).ToHashSet();
-        if (_seeds.Count == 1) shown.UnionWith(_seeds.Where(_data.Nodes.ContainsKey));
+        if (_seeds.Count == 1 || _onlySeeds) shown.UnionWith(_seeds.Where(_data.Nodes.ContainsKey));
         var nodes = _data.Nodes.Values.Where(n => shown.Contains(n.Id)).ToList();
 
         _size = GraphLayout.Arrange(nodes, edges);
@@ -100,6 +104,7 @@ public partial class GraphWindow : Window
         if (_seedsAreMine) status += " · blue outline = assigned to you";
         if (unlinked > 0) status += $" · {unlinked} without links not shown";
         if (_data.Truncated) status += " · too many linked items, some were left out";
+        if (_onlySeeds && edges.Count == 0) status += " · the selected items are not linked to each other";
         StatusText.Text = status + " · click a box for details, drag to pan, Ctrl+wheel to zoom";
 
         if (nodes.Count == 0)

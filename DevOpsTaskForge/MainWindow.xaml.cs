@@ -483,6 +483,12 @@ public partial class MainWindow : Window
         ConnDot.Fill = Wi.Frozen(_client is null ? "#B2B2B2" : _lastLoadOk ? "#339933" : "#FF9D00");
         SettingsBtn.ToolTip = "Working hours and connection. " + ConnectionStatus + ".";
         GraphBtn.IsEnabled = !_busy && _client != null && _rows.Count > 0;
+        var picked = SelectedRows().Count;
+        GraphBtn.Content = picked >= 2 ? $"Graph of {picked} selected" : "Dependency graph";
+        GraphBtn.ToolTip = picked >= 2
+            ? "Show only the selected work items and the links between them"
+            : "Show how your work items are linked to each other and to other work.\n" +
+              "To graph only some of them, select several rows first (Ctrl+click or Shift+click).";
         SettingsBtn.IsEnabled = !_busy;
         ShowClosed.IsEnabled = !_busy && _client != null;
         ModeBox.IsEnabled = !_busy && _client != null;
@@ -612,9 +618,29 @@ public partial class MainWindow : Window
             : what + ". Nothing to save, the values already match.";
     }
 
+    /// <summary>The rows selected in the list, in the order they are shown.</summary>
+    private List<WorkItemRow> SelectedRows()
+    {
+        var selected = ItemsGrid.SelectedItems.OfType<WorkItemRow>().ToHashSet();
+        return selected.Count == 0 ? [] : ItemsGrid.Items.OfType<WorkItemRow>().Where(selected.Contains).ToList();
+    }
+
+    private void ItemsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, ItemsGrid)) UpdateCommands(); // not the drop-downs inside the cells
+    }
+
     private void Graph_Click(object sender, RoutedEventArgs e)
     {
         if (_client is null || _rows.Count == 0) return;
+        var picked = SelectedRows();
+        if (picked.Count >= 2)
+        {
+            // Only the selected items: nothing is added from their links, and every one of them is drawn.
+            new GraphWindow(_client, picked.Select(r => r.Id).ToList(), hops: 0,
+                caption: $"{picked.Count} selected work items", seedsAreMine: !_others, onlySeeds: true).Show();
+            return;
+        }
         new GraphWindow(_client, _rows.Select(r => r.Id).ToList(), hops: 1, caption: "My work items",
             seedsAreMine: true).Show();
     }

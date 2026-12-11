@@ -124,7 +124,8 @@
                       CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
                       HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                       HorizontalGridLinesBrush="{l:Th #ECEEF1}" BorderThickness="0" Background="{l:Th #FFFFFF}"
-                      RowBackground="{l:Th #FFFFFF}" MinRowHeight="34" SelectionMode="Single"
+                      RowBackground="{l:Th #FFFFFF}" MinRowHeight="34" SelectionMode="Extended"
+                      SelectionChanged="ItemsGrid_SelectionChanged"
                       SelectionUnit="FullRow" VirtualizingPanel.VirtualizationMode="Standard"
                       HorizontalScrollBarVisibility="Auto">
                 <DataGrid.ColumnHeaderStyle>
