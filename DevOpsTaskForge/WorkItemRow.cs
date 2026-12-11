@@ -293,6 +293,9 @@ public sealed class WorkItemRow : Observable
         static string Num(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>The sum behind Hours since started, or null when there is none. Local only.</summary>
+    public string? TimeBreakdown => _time is { WasEverActive: true } ? TimeTracking.BreakdownText(_time) : null;
+
     public double? ActiveHours => _time is { WasEverActive: true } ? _time.ActiveWorking.TotalHours : null;
 
     public string ActiveText => _time switch
@@ -306,7 +309,8 @@ public sealed class WorkItemRow : Observable
     {
         null => null,
         { WasEverActive: false } => "This item has never been Active.",
-        _ => $"Working time in Active ({TimeTracking.WorkingHoursLabel}): {TimeTracking.Hours(_time.ActiveWorking)} h\n" +
+        _ => TimeTracking.BreakdownText(_time) + "\n" +
+             (_time.NoteSavedAt is { } at ? $"Annotation saved in the app {at:d MMM yyyy HH:mm}, not posted to Azure DevOps\n" : "") + "\n" +
              $"Calendar time in Active: {TimeTracking.Format(_time.ActiveElapsed)}" +
              (_time.Running ? "\n▸ Active right now, still counting" : "") +
              "\nOpen the item to see each state change.",

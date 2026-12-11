@@ -58,6 +58,15 @@ public static class CredentialStore
 
     public static void DeleteClaudeKey() => CredDeleteW(ClaudeTarget, CredTypeGeneric, 0);
 
+    private const string CalendarTarget = "DevOpsTaskForge.Calendar";
+
+    /// <summary>The published calendar link. Kept here because anyone holding it can read the calendar.</summary>
+    public static string? LoadCalendarUrl() => Load(CalendarTarget)?.Pat;
+
+    public static void SaveCalendarUrl(string url) => Save(CalendarTarget, "calendar-link", url);
+
+    public static void DeleteCalendarUrl() => CredDeleteW(CalendarTarget, CredTypeGeneric, 0);
+
     private static (string Org, string Pat)? Load(string target)
     {
         if (!CredReadW(target, CredTypeGeneric, 0, out var ptr)) return null;

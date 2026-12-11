@@ -14,6 +14,11 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!-- Lets the updater pick the matching download: with or without its own copy of .NET. -->
+  <PropertyGroup Condition="'$(SelfContained)' == 'true'">
+    <DefineConstants>$(DefineConstants);SELF_CONTAINED</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <Resource Include="app.ico" />
   </ItemGroup>
@@ -21,6 +26,7 @@
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.19.0" />
     <PackageReference Include="HtmlAgilityPack" Version="1.11.61" />
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
   </ItemGroup>
 
   <ItemGroup>

@@ -74,6 +74,8 @@
                             Click="Discard_Click" IsEnabled="False"/>
                     <Button x:Name="SaveBtn" Content="Save" Style="{StaticResource PrimaryBtn}"
                             Click="Save_Click" IsEnabled="False" ToolTip="Save changes to Azure DevOps (Ctrl+S)"/>
+                    <Button x:Name="UpdateBtn" Style="{StaticResource PrimaryBtn}" Click="Update_Click"
+                            Visibility="Collapsed"/>
                     <Button x:Name="SettingsBtn" Style="{StaticResource Btn}" Click="Options_Click">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse x:Name="ConnDot" Width="8" Height="8" Fill="{l:Th #B2B2B2}" Margin="0,1,7,0"

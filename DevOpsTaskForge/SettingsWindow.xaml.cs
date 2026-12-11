@@ -89,6 +89,7 @@ public partial class SettingsWindow : Window
     {
         CredentialStore.Delete();
         CredentialStore.DeleteClaudeKey();
+        CredentialStore.DeleteCalendarUrl();
         DialogResult = true;
     }
 

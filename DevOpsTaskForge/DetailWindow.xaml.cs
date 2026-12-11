@@ -288,7 +288,9 @@ public partial class DetailWindow : Window
         TimeSummary summary;
         try
         {
-            summary = TimeTracking.Summarise(await _client.GetStateHistoryAsync(_id), DateTime.Now);
+            await MeetingCalendar.EnsureLoadedAsync();
+            summary = Annotations.Record(_client.Org, _id,
+                TimeTracking.Summarise(await _client.GetStateHistoryAsync(_id), DateTime.Now));
         }
         catch (Exception ex)
         {
@@ -308,8 +310,17 @@ public partial class DetailWindow : Window
             total.Inlines.Add(new Run(TimeTracking.Hours(summary.ActiveWorking) + " h") { FontSize = 20, FontWeight = FontWeights.SemiBold });
             total.Inlines.Add(new Run("  working time in Active") { Foreground = Muted });
             _timePanel.Children.Add(total);
+            // How the figure was reached. A note for the user only: it is not a comment on the work item.
+            _timePanel.Children.Add(new Border
+            {
+                Background = Wi.Frozen("#F5F6F8"), CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 8, 10, 8),
+                Margin = new Thickness(0, 4, 0, 6),
+                Child = new TextBlock { Text = TimeTracking.BreakdownText(summary), TextWrapping = TextWrapping.Wrap, FontSize = 12.5, LineHeight = 19 },
+                ToolTip = "Worked out by this app from the state changes, your working hours and your calendar. It stays in the app and is not posted to Azure DevOps.",
+            });
             _timePanel.Children.Add(SideNote(
-                $"Counted {TimeTracking.WorkingHoursLabel}. Calendar time in Active: {TimeTracking.Format(summary.ActiveElapsed)}." +
+                (summary.NoteSavedAt is { } at ? $"Annotation saved in the app {at:d MMM yyyy HH:mm}; not posted to Azure DevOps. " : "Not posted to Azure DevOps. ") +
+                $"Calendar time in Active: {TimeTracking.Format(summary.ActiveElapsed)}." +
                 (summary.Running ? " Active right now, still counting." : "")));
         }
 

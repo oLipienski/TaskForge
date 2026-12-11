@@ -37,7 +37,19 @@ public partial class MainWindow : Window
         _view.Filter = o => Passes((WorkItemRow)o);
         ItemsGrid.ItemsSource = _view;
 
-        Loaded += async (_, _) => await ConnectAsync();
+        Loaded += async (_, _) =>
+        {
+            // The update question comes after the list (and the first-start calendar question), not on top of them.
+            await ConnectAsync();
+            await CheckForUpdateAsync(quiet: true);
+        };
+        Loaded += (_, _) =>
+        {
+            // For checking the first-start question on a PC that has already answered it.
+            if (Environment.GetCommandLineArgs().Contains("--ask-calendar"))
+                Dispatcher.BeginInvoke(() => AskForCalendarOnce(force: true), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            _ = Updater.CleanUpAsync();
+        };
         Closing += OnClosing;
         PreviewKeyDown += OnPreviewKeyDown;
     }
@@ -153,6 +165,91 @@ public partial class MainWindow : Window
         OrgText.Text = cred.Value.Org;
         _client = new AdoClient(cred.Value.Org, cred.Value.Pat);
         await LoadAsync();
+        AskForCalendarOnce();
+    }
+
+    /// <summary>The first time the app is connected, offer to set the calendar link. Never asked twice.</summary>
+    private void AskForCalendarOnce(bool force = false)
+    {
+        if (!force && (AppOptions.Current.CalendarAsked || MeetingCalendar.IsConfigured)) return;
+        if (!force) AppOptions.Current.MarkCalendarAsked();
+        if (!CalendarPromptWindow.Show(this)) return;
+        _ = LoadTimesAsync(_rows.ToList(), ++_timesVersion);
+        StatusText.Text = $"Calendar link saved. {MeetingCalendar.Status} Hours since started is being recalculated.";
+    }
+
+    // ---------- updates ----------
+
+    private UpdateInfo? _update;
+    private bool _updating;
+
+    /// <summary>
+    /// Asks GitHub for a newer release and, when there is one, asks whether to install it. At start-up
+    /// (quiet) nothing is said when there is no update or GitHub cannot be reached.
+    /// </summary>
+    private async Task CheckForUpdateAsync(bool quiet)
+    {
+        try
+        {
+            _update = await Updater.CheckAsync(PretendVersion());
+        }
+        catch (Exception ex)
+        {
+            if (!quiet) MessageBox.Show(this, ex.Message, "Check for updates", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        UpdateBtn.Visibility = _update is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_update is not null)
+        {
+            UpdateBtn.Content = $"Update to {_update.Version}";
+            UpdateBtn.ToolTip = $"Version {_update.Version} is available (you have {Updater.Current}). Downloads it from GitHub and restarts the app.";
+            await InstallUpdateAsync();
+        }
+        else if (!quiet)
+        {
+            MessageBox.Show(this, $"You have the latest version ({Updater.Current}).", "Check for updates",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e) => await InstallUpdateAsync();
+
+    /// <summary>For checking the update question: "--pretend-version 0.9" makes the app believe it is that old.</summary>
+    private static Version? PretendVersion()
+    {
+        var args = Environment.GetCommandLineArgs();
+        var at = Array.IndexOf(args, "--pretend-version");
+        return at >= 0 && at + 1 < args.Length && Version.TryParse(args[at + 1], out var v) ? Updater.Normalise(v) : null;
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        if (_update is not { } update || _updating) return;
+        var megabytes = update.Size / 1024.0 / 1024.0;
+        if (MessageBox.Show(this,
+                $"Version {update.Version} is available; you have {PretendVersion() ?? Updater.Current}.\n\n" +
+                $"Download it from GitHub ({megabytes:0.#} MB) and restart the app?" +
+                (Dirty.Any() ? "\n\nYour unsaved changes will be lost." : ""),
+                "Update", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        _updating = true;
+        UpdateBtn.IsEnabled = false;
+        try
+        {
+            var progress = new Progress<double>(p => UpdateBtn.Content = $"Downloading… {p:P0}");
+            await Updater.InstallAndRestartAsync(update, progress);
+            foreach (var row in _rows) row.Discard(); // already confirmed above; closing should not ask again
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            _updating = false;
+            UpdateBtn.IsEnabled = true;
+            UpdateBtn.Content = $"Update to {update.Version}";
+            MessageBox.Show(this, ex.Message, "Update", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private string ConnectionStatus => _client is null ? "Not connected to Azure DevOps"
@@ -166,7 +263,7 @@ public partial class MainWindow : Window
             case OptionsResult.Saved:
                 // Same history, new working hours: work the times out again.
                 _ = LoadTimesAsync(_rows.ToList(), ++_timesVersion);
-                StatusText.Text = $"Working hours set to {WorkHours.Current.Label}. Hours since started is being recalculated.";
+                StatusText.Text = $"Working time: {TimeTracking.WorkingHoursLabel}. Hours since started is being recalculated.";
                 break;
             case OptionsResult.SavedNeedsRestart:
                 // Colours are fixed when a window is built, so switching theme means starting again.
@@ -183,6 +280,9 @@ public partial class MainWindow : Window
                 break;
             case OptionsResult.ChangeConnection:
                 Settings_Click(sender, e);
+                break;
+            case OptionsResult.CheckForUpdates:
+                _ = CheckForUpdateAsync(quiet: false);
                 break;
         }
     }
@@ -235,7 +335,14 @@ public partial class MainWindow : Window
                   (ids.Count >= limit ? $" (the {limit:N0} most recently changed)" : "") + $" · updated {DateTime.Now:HH:mm}");
             // Working out time in Active reads each item's history; only done for your own list.
             ++_timesVersion;
-            if (!others) _ = LoadTimesAsync(_rows.ToList(), _timesVersion);
+            if (!others)
+            {
+                // Meetings first: the time figures take them off.
+                await MeetingCalendar.EnsureLoadedAsync();
+                if (MeetingCalendar.LastError is { } calendarError)
+                    StatusText.Text += " · Calendar not read: " + calendarError;
+                _ = LoadTimesAsync(_rows.ToList(), _timesVersion);
+            }
         }
         catch (Exception ex)
         {
@@ -273,7 +380,8 @@ public partial class MainWindow : Window
             {
                 if (version != _timesVersion) return;
                 var history = await client.GetStateHistoryAsync(row.Id);
-                if (version == _timesVersion) row.Time = TimeTracking.Summarise(history, DateTime.Now);
+                if (version == _timesVersion)
+                    row.Time = Annotations.Record(client.Org, row.Id, TimeTracking.Summarise(history, DateTime.Now));
             }
             catch (Exception)
             {
@@ -498,6 +606,7 @@ public partial class MainWindow : Window
         var what = $"{row.Id}: Completed (h) = {row.CompletedWork.Text}" + (basis is not null
             ? $", Remaining (h) = {row.RemainingWork.Text} ({basis}, minus completed)"
             : row.HasRemaining ? "; Remaining (h) left as it is because the task has no estimate or remaining hours to subtract from" : "");
+        if (row.TimeBreakdown is { } sum) what += " [" + sum.Replace("\n", "  ") + "]";
         StatusText.Text = row.IsDirty
             ? what + ". Press Save to send to Azure DevOps."
             : what + ". Nothing to save, the values already match.";

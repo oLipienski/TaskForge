@@ -10,15 +10,56 @@ public sealed class TimeSummary
     public TimeSpan ActiveElapsed { get; init; }
     /// <summary>The part of <see cref="ActiveElapsed"/> that falls inside working hours.</summary>
     public TimeSpan ActiveWorking { get; init; }
+    /// <summary>How <see cref="ActiveWorking"/> was arrived at: time inside working hours, and what was taken off.</summary>
+    public WorkParts Parts { get; init; }
     public bool WasEverActive { get; init; }
     /// <summary>True when the item is in an active state right now, so the totals are still growing.</summary>
     public bool Running { get; init; }
+    /// <summary>The saved annotation for this item (see <see cref="Annotations"/>), when there is one.</summary>
+    public string? Note { get; init; }
+    public DateTime? NoteSavedAt { get; init; }
+
+    public TimeSummary With(WorkParts parts, string note, DateTime savedAt) => new()
+    {
+        Changes = Changes, ActiveElapsed = ActiveElapsed, ActiveWorking = parts.Net, Parts = parts,
+        WasEverActive = WasEverActive, Running = Running, Note = note, NoteSavedAt = savedAt,
+    };
+}
+
+/// <summary>Time inside working hours, and the lunch breaks and meetings taken off it. Where a meeting runs over lunch, that part counts as lunch.</summary>
+public readonly record struct WorkParts(TimeSpan InHours, TimeSpan Lunch, TimeSpan Meetings)
+{
+    public TimeSpan Net => InHours - Lunch - Meetings;
+    public static WorkParts operator +(WorkParts a, WorkParts b) =>
+        new(a.InHours + b.InHours, a.Lunch + b.Lunch, a.Meetings + b.Meetings);
 }
 
 public static class TimeTracking
 {
+    /// <summary>
+    /// The sum behind a working-time figure, one line each. Shown only in the app; never sent to Azure DevOps.
+    /// </summary>
+    public static string BreakdownText(TimeSummary summary) => summary.Note ?? ComposeBreakdown(summary);
+
+    public static string ComposeBreakdown(TimeSummary summary)
+    {
+        // Two decimals here, so the lines add up exactly.
+        static string Exact(TimeSpan t) => t.TotalHours.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+        var parts = summary.Parts;
+        var lines = new List<string> { $"{Exact(parts.InHours)} h in Active inside working hours ({WorkHours.Current.HoursLabel})" };
+        if (WorkHours.Current.LunchMinutes > 0) lines.Add($"− {Exact(parts.Lunch)} h lunch breaks");
+        lines.Add(MeetingCalendar.IsConfigured
+            ? MeetingCalendar.LastError is null
+                ? $"− {Exact(parts.Meetings)} h meetings"
+                : "− meetings not taken off: the calendar could not be read"
+            : "− meetings not taken off: no calendar link in Options");
+        lines.Add($"= {Exact(summary.ActiveWorking)} h worked");
+        return string.Join("\n", lines);
+    }
+
     /// <summary>The user's working hours (Options…), used for the "working time" figure. Local time.</summary>
-    public static string WorkingHoursLabel => WorkHours.Current.Label;
+    public static string WorkingHoursLabel =>
+        WorkHours.Current.Label + (MeetingCalendar.Busy.Count > 0 ? ", meetings taken off" : "");
 
     /// <summary>States that count as "being worked on" across the standard process templates.</summary>
     public static bool IsActiveState(string state) => state is "Active" or "In Progress" or "Doing" or "Committed";
@@ -26,7 +67,8 @@ public static class TimeTracking
     public static TimeSummary Summarise(List<StateChange> changes, DateTime now)
     {
         var ordered = changes.OrderBy(c => c.When).ToList();
-        TimeSpan elapsed = TimeSpan.Zero, working = TimeSpan.Zero;
+        var elapsed = TimeSpan.Zero;
+        var parts = new WorkParts();
         var everActive = false;
 
         for (var i = 0; i < ordered.Count; i++)
@@ -37,20 +79,23 @@ public static class TimeTracking
             var end = i + 1 < ordered.Count ? ordered[i + 1].When : now;
             if (end <= start) continue;
             elapsed += end - start;
-            working += WorkingTime(start, end);
+            parts += Breakdown(start, end);
         }
 
         return new TimeSummary
         {
-            Changes = ordered, ActiveElapsed = elapsed, ActiveWorking = working, WasEverActive = everActive,
+            Changes = ordered, ActiveElapsed = elapsed, ActiveWorking = parts.Net, Parts = parts, WasEverActive = everActive,
             Running = ordered.Count > 0 && IsActiveState(ordered[^1].To),
         };
     }
 
-    /// <summary>The time between two local moments that falls on weekdays inside working hours.</summary>
-    public static TimeSpan WorkingTime(DateTime from, DateTime to)
+    /// <summary>The working time between two local moments: inside working hours, less lunch and meetings.</summary>
+    public static TimeSpan WorkingTime(DateTime from, DateTime to) => Breakdown(from, to).Net;
+
+    /// <summary>The same figure as <see cref="WorkingTime"/>, with what was taken off kept apart.</summary>
+    public static WorkParts Breakdown(DateTime from, DateTime to)
     {
-        var total = TimeSpan.Zero;
+        TimeSpan inHours = TimeSpan.Zero, lunchOff = TimeSpan.Zero, blockedOff = TimeSpan.Zero;
         for (var day = from.Date; day <= to.Date; day = day.AddDays(1))
         {
             var hours = WorkHours.Current;
@@ -59,9 +104,32 @@ public static class TimeTracking
             var end = day + hours.End;
             if (from > start) start = from;
             if (to < end) end = to;
-            if (end > start) total += end - start;
+            if (end <= start) continue;
+            inHours += end - start;
+
+            TimeSpan Inside((DateTime Start, DateTime End) block)
+            {
+                var blockStart = block.Start > start ? block.Start : start;
+                var blockEnd = block.End < end ? block.End : end;
+                return blockEnd > blockStart ? blockEnd - blockStart : TimeSpan.Zero;
+            }
+
+            // Lunch and meetings inside this stretch; joined first so an overlap counts once.
+            var blocked = new List<(DateTime Start, DateTime End)>();
+            if (hours.LunchMinutes > 0)
+            {
+                var lunch = (day + hours.LunchStart, (day + hours.LunchStart).AddMinutes(hours.LunchMinutes));
+                blocked.Add(lunch);
+                lunchOff += Inside(lunch);
+            }
+            foreach (var meeting in MeetingCalendar.Busy)
+            {
+                if (meeting.Start >= end) break; // sorted by start
+                if (meeting.End > start) blocked.Add(meeting);
+            }
+            foreach (var block in MeetingCalendar.Merge(blocked)) blockedOff += Inside(block);
         }
-        return total;
+        return new WorkParts(inHours, lunchOff, blockedOff - lunchOff);
     }
 
     /// <summary>"2d 3h 15m" style; days here are full 24-hour days.</summary>
@@ -93,8 +161,21 @@ public sealed record WorkHours(TimeSpan Start, TimeSpan End, IReadOnlySet<DayOfW
 
     public static WorkHours Current => AppOptions.Current.Hours;
 
-    public double HoursPerDay => (End - Start).TotalHours;
-    public bool IsValid => Start >= TimeSpan.Zero && End <= TimeSpan.FromHours(24) && End > Start && Days.Count > 0;
+    /// <summary>When the daily lunch break starts; it is not counted as working time.</summary>
+    public TimeSpan LunchStart { get; init; } = TimeSpan.FromHours(12);
+    /// <summary>Length of the lunch break in minutes; 0 for none.</summary>
+    public int LunchMinutes { get; init; } = 30;
+
+    private TimeSpan LunchEnd => LunchStart + TimeSpan.FromMinutes(LunchMinutes);
+
+    /// <summary>Working hours in a full day, lunch taken off.</summary>
+    public double HoursPerDay => (End - Start).TotalHours - LunchMinutes / 60.0;
+
+    public bool HoursValid => Start >= TimeSpan.Zero && End <= TimeSpan.FromHours(24) && End > Start;
+    /// <summary>The lunch break has to sit inside the working day and leave some of it over.</summary>
+    public bool LunchValid => LunchMinutes == 0 ||
+                              (LunchMinutes > 0 && LunchStart >= Start && LunchEnd <= End && LunchEnd - LunchStart < End - Start);
+    public bool IsValid => HoursValid && LunchValid && Days.Count > 0;
 
     /// <summary>"Mon–Fri 09:00–17:00", or the days listed when they are not one run.</summary>
     public string Label
@@ -106,7 +187,19 @@ public sealed record WorkHours(TimeSpan Start, TimeSpan End, IReadOnlySet<DayOfW
             var first = Array.IndexOf(WeekOrder, on[0]);
             var isRun = on.Count > 1 && on.SequenceEqual(WeekOrder.Skip(first).Take(on.Count));
             var days = isRun ? $"{Short(on[0])}–{Short(on[^1])}" : string.Join(", ", on.Select(Short));
-            return $"{days} {Time(Start)}–{Time(End)}";
+            return $"{days} {Time(Start)}–{Time(End)}" +
+                   (LunchMinutes > 0 ? $", lunch {Time(LunchStart)}–{Time(LunchEnd)}" : "");
+        }
+    }
+
+    /// <summary>The days and hours only, without the lunch break.</summary>
+    public string HoursLabel
+    {
+        get
+        {
+            var label = Label;
+            var cut = label.IndexOf(", lunch", StringComparison.Ordinal);
+            return cut < 0 ? label : label[..cut];
         }
     }
 
@@ -133,6 +226,8 @@ public sealed class AppOptions
 {
     public WorkHours Hours { get; private set; } = WorkHours.Default;
     public bool Dark { get; private set; }
+    /// <summary>True once the first-start question about the calendar link has been shown.</summary>
+    public bool CalendarAsked { get; private set; }
 
     private static AppOptions? _current;
     public static AppOptions Current => _current ??= Load();
@@ -140,7 +235,8 @@ public sealed class AppOptions
     private static string FilePath => System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DevOpsTaskForge", "options.json");
 
-    private sealed record Stored(string? Start, string? End, string[]? Days, bool Dark);
+    private sealed record Stored(string? Start, string? End, string[]? Days, bool Dark, string? Lunch = null, int? LunchMinutes = null,
+        bool CalendarAsked = false);
 
     private static AppOptions Load()
     {
@@ -151,11 +247,16 @@ public sealed class AppOptions
             var stored = System.Text.Json.JsonSerializer.Deserialize<Stored>(System.IO.File.ReadAllText(FilePath));
             if (stored is null) return options;
             options.Dark = stored.Dark;
+            options.CalendarAsked = stored.CalendarAsked;
             if (WorkHours.TryParseTime(stored.Start ?? "", out var start) && WorkHours.TryParseTime(stored.End ?? "", out var end))
             {
                 var days = (stored.Days ?? []).Select(d => Enum.TryParse<DayOfWeek>(d, out var day) ? day : (DayOfWeek?)null)
                     .Where(d => d != null).Select(d => d!.Value).ToHashSet();
                 var loaded = new WorkHours(start, end, days);
+                // Options saved before the lunch break existed get the default: 30 minutes at 12:00.
+                if (stored.LunchMinutes is { } minutes && WorkHours.TryParseTime(stored.Lunch ?? "", out var lunch))
+                    loaded = loaded with { LunchStart = lunch, LunchMinutes = minutes };
+                if (!loaded.LunchValid) loaded = loaded with { LunchMinutes = 0 };
                 if (loaded.IsValid) options.Hours = loaded;
             }
         }
@@ -174,6 +275,22 @@ public sealed class AppOptions
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
         System.IO.File.WriteAllText(FilePath, System.Text.Json.JsonSerializer.Serialize(new Stored(
             WorkHours.Time(hours.Start), WorkHours.Time(hours.End),
-            WorkHours.WeekOrder.Where(hours.Days.Contains).Select(d => d.ToString()).ToArray(), dark)));
+            WorkHours.WeekOrder.Where(hours.Days.Contains).Select(d => d.ToString()).ToArray(), dark,
+            WorkHours.Time(hours.LunchStart), hours.LunchMinutes, CalendarAsked)));
+    }
+
+    /// <summary>Remembers that the calendar question was shown, so it is asked only once.</summary>
+    public void MarkCalendarAsked()
+    {
+        if (CalendarAsked) return;
+        CalendarAsked = true;
+        try
+        {
+            Save(Hours, Dark);
+        }
+        catch (Exception)
+        {
+            // not saved: the question may come once more
+        }
     }
 }

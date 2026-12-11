@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace AdoMyTasks;
 
-public enum OptionsResult { Cancelled, Saved, SavedNeedsRestart, ChangeConnection }
+public enum OptionsResult { Cancelled, Saved, SavedNeedsRestart, ChangeConnection, CheckForUpdates }
 
 /// <summary>Options: the working hours used to work out time spent, plus a way to the connection settings.</summary>
 public static class OptionsWindow
@@ -30,6 +30,19 @@ public static class OptionsWindow
         times.Children.Add(new TextBlock { Text = "to", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) });
         times.Children.Add(endBox);
 
+        var lunchBox = TimeBox(current.LunchStart);
+        var lunchMinutesBox = new TextBox
+        {
+            Text = current.LunchMinutes.ToString(), Width = 52, Padding = new Thickness(6, 5, 6, 5), MaxLength = 3,
+            BorderBrush = Wi.Frozen("#C9CED6"), VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Length of the lunch break in minutes. 0 means no break.",
+        };
+        var lunch = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+        lunch.Children.Add(new TextBlock { Text = "Lunch break", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        lunch.Children.Add(lunchMinutesBox);
+        lunch.Children.Add(new TextBlock { Text = "minutes, starting at", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) });
+        lunch.Children.Add(lunchBox);
+
         var days = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
         var dayBoxes = WorkHours.WeekOrder.ToDictionary(d => d, d => new CheckBox
         {
@@ -52,7 +65,13 @@ public static class OptionsWindow
         {
             if (!WorkHours.TryParseTime(startBox.Text, out var start) || !WorkHours.TryParseTime(endBox.Text, out var end))
                 return null;
-            return new WorkHours(start, end, dayBoxes.Where(b => b.Value.IsChecked == true).Select(b => b.Key).ToHashSet());
+            if (!int.TryParse(lunchMinutesBox.Text.Trim(), out var minutes) || minutes < 0) return null;
+            var lunchStart = current.LunchStart;
+            if (minutes > 0 && !WorkHours.TryParseTime(lunchBox.Text, out lunchStart)) return null;
+            return new WorkHours(start, end, dayBoxes.Where(b => b.Value.IsChecked == true).Select(b => b.Key).ToHashSet())
+            {
+                LunchStart = lunchStart, LunchMinutes = minutes,
+            };
         }
 
         void Update()
@@ -62,16 +81,19 @@ public static class OptionsWindow
             summary.Foreground = save.IsEnabled ? muted : Wi.Frozen("#C62828");
             summary.Text = hours switch
             {
-                null => "Enter times as hours and minutes, for example 08:30.",
+                null => "Enter times as hours and minutes, for example 08:30, and the lunch break as whole minutes.",
                 { Days.Count: 0 } => "Tick at least one working day.",
-                { IsValid: false } => "The end time has to be later than the start time.",
+                { HoursValid: false } => "The end time has to be later than the start time.",
+                { LunchValid: false } => "The lunch break has to fall inside the working day.",
                 _ => $"{hours.Label}: {hours.HoursPerDay:0.##} h a day, {hours.HoursPerDay * hours.Days.Count:0.##} h a week. " +
-                     "Only this time counts in Hours since started, Time tracking and Set hours. Breaks and holidays are not taken off.",
+                     "Only this time counts in Hours since started, Time tracking and Set hours. Holidays are not taken off.",
             };
         }
 
         startBox.TextChanged += (_, _) => Update();
         endBox.TextChanged += (_, _) => Update();
+        lunchBox.TextChanged += (_, _) => Update();
+        lunchMinutesBox.TextChanged += (_, _) => Update();
         foreach (var box in dayBoxes.Values) box.Click += (_, _) => Update();
 
         var darkBox = new CheckBox
@@ -100,6 +122,16 @@ public static class OptionsWindow
             Margin = new Thickness(0, 0, 10, 0),
         });
 
+        var checkUpdates = new Button
+        {
+            Content = "Check for updates", Style = (Style)Application.Current.FindResource("Btn"), Margin = new Thickness(0),
+            ToolTip = "Looks for a newer release on GitHub. The app also checks each time it starts.",
+        };
+        var versionRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        DockPanel.SetDock(checkUpdates, Dock.Right);
+        versionRow.Children.Add(checkUpdates);
+        versionRow.Children.Add(new TextBlock { Text = $"Version {Updater.Current}", VerticalAlignment = VerticalAlignment.Center });
+
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0),
@@ -115,14 +147,62 @@ public static class OptionsWindow
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0),
         });
         root.Children.Add(times);
+        root.Children.Add(lunch);
         root.Children.Add(days);
         root.Children.Add(summary);
+        root.Children.Add(new Border { Height = 1, Background = Wi.Frozen("#E1E4E8"), Margin = new Thickness(0, 18, 0, 16) });
+        // Meetings: a published calendar link. The saved link is never shown again, only replaced or removed.
+        var removeLink = false;
+        var linkBox = new TextBox
+        {
+            Padding = new Thickness(6, 5, 6, 5), BorderBrush = Wi.Frozen("#C9CED6"), Margin = new Thickness(0, 8, 0, 0),
+            ToolTip = "In Outlook on the web: Settings → Calendar → Shared calendars → Publish a calendar, then copy the ICS link. " +
+                      "\"Can view when I'm busy\" is enough.",
+        };
+        var linkStatus = new TextBlock { Foreground = muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        var removeLinkBtn = new Button
+        {
+            Content = "Remove link", Style = (Style)Application.Current.FindResource("Btn"), Margin = new Thickness(0, 8, 0, 0),
+            Padding = new Thickness(10, 4, 10, 4), HorizontalAlignment = HorizontalAlignment.Left,
+            Visibility = MeetingCalendar.IsConfigured ? Visibility.Visible : Visibility.Collapsed,
+        };
+        void ShowLinkStatus() => linkStatus.Text = removeLink
+            ? "The link will be removed when you save. Meetings will no longer be taken off."
+            : MeetingCalendar.IsConfigured
+                ? "A calendar link is saved. " + MeetingCalendar.Status + " Paste a new link above to replace it."
+                : "Paste the ICS link of your published calendar to take meetings off the working time. " +
+                  "Meetings that show as busy or tentative count, accepted or not; all-day, free and cancelled ones do not.";
+        ShowLinkStatus();
+        removeLinkBtn.Click += (_, _) =>
+        {
+            removeLink = true;
+            linkBox.Text = "";
+            removeLinkBtn.Visibility = Visibility.Collapsed;
+            ShowLinkStatus();
+        };
+        linkBox.TextChanged += (_, _) =>
+        {
+            if (linkBox.Text.Trim().Length == 0) return;
+            removeLink = false;
+            linkStatus.Foreground = muted;
+            linkStatus.Text = "The link is checked when you save.";
+        };
+
+        root.Children.Add(new TextBlock { Text = "Meetings", FontSize = 15, FontWeight = FontWeights.SemiBold });
+        root.Children.Add(new TextBlock
+        {
+            Text = "Calendar link (ICS)", Foreground = muted, Margin = new Thickness(0, 8, 0, 0),
+        });
+        root.Children.Add(linkBox);
+        root.Children.Add(linkStatus);
+        root.Children.Add(removeLinkBtn);
         root.Children.Add(new Border { Height = 1, Background = Wi.Frozen("#E1E4E8"), Margin = new Thickness(0, 18, 0, 16) });
         root.Children.Add(new TextBlock { Text = "Appearance", FontSize = 15, FontWeight = FontWeights.SemiBold });
         root.Children.Add(darkBox);
         root.Children.Add(new Border { Height = 1, Background = Wi.Frozen("#E1E4E8"), Margin = new Thickness(0, 18, 0, 16) });
         root.Children.Add(new TextBlock { Text = "Connection", FontSize = 15, FontWeight = FontWeights.SemiBold });
         root.Children.Add(connectionRow);
+        root.Children.Add(versionRow);
         root.Children.Add(buttons);
 
         var window = new Window
@@ -131,9 +211,38 @@ public static class OptionsWindow
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Wi.Frozen("#FFFFFF"), Foreground = Wi.Frozen("#1F2328"), FontFamily = new FontFamily("Segoe UI"), FontSize = 13, UseLayoutRounding = true,
         };
-        save.Click += (_, _) =>
+        save.Click += async (_, _) =>
         {
             if (Read() is not { IsValid: true } hours) return;
+
+            // A new calendar link is tried before anything is saved, so a bad one never replaces a good one.
+            var newLink = linkBox.Text.Trim();
+            if (newLink.Length > 0)
+            {
+                save.IsEnabled = false;
+                linkStatus.Foreground = muted;
+                linkStatus.Text = "Checking the calendar link…";
+                try
+                {
+                    if (!MeetingCalendar.TryNormaliseUrl(newLink, out var uri))
+                        throw new InvalidOperationException("That is not a calendar link. It should start with https:// and usually ends in .ics.");
+                    await MeetingCalendar.DownloadAsync(uri.AbsoluteUri);
+                    CredentialStore.SaveCalendarUrl(uri.AbsoluteUri);
+                }
+                catch (Exception ex)
+                {
+                    linkStatus.Foreground = Wi.Frozen("#C62828");
+                    linkStatus.Text = ex.Message;
+                    save.IsEnabled = true;
+                    return;
+                }
+            }
+            else if (removeLink)
+            {
+                CredentialStore.DeleteCalendarUrl();
+            }
+            await MeetingCalendar.EnsureLoadedAsync(force: true);
+
             var dark = darkBox.IsChecked == true;
             var themeChanged = dark != Theme.IsDark;
             try
@@ -151,6 +260,11 @@ public static class OptionsWindow
         connection.Click += (_, _) =>
         {
             result = OptionsResult.ChangeConnection;
+            window.DialogResult = false;
+        };
+        checkUpdates.Click += (_, _) =>
+        {
+            result = OptionsResult.CheckForUpdates;
             window.DialogResult = false;
         };
         Update();
