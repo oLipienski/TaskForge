@@ -55,16 +55,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = "${{ steps.version.outputs.version }}"
-          $notes = @"
-          **DevOpsTaskForge-$v.exe**: runs on any 64-bit Windows 10/11 PC, nothing else to install.
-
-          **DevOpsTaskForge-$v-needs-dotnet11.exe**: much smaller, needs the .NET 11 Desktop Runtime.
-
-          The app is not code-signed, so Windows SmartScreen may ask for confirmation on first run.
-          "@
+          # The notes are this version's section of CHANGELOG.md plus what the downloads are.
+          pwsh -File .github/scripts/release-notes.ps1 -Version $v -OutFile notes.md -AllowMissing
           # Re-pushing a tag replaces that version's release instead of failing.
           gh release view "${{ github.ref_name }}" *> $null
           if ($LASTEXITCODE -eq 0) { gh release delete "${{ github.ref_name }}" --yes }
           $global:LASTEXITCODE = 0
-          gh release create "${{ github.ref_name }}" --title "DevOps Task Forge $v" --notes $notes `
+          gh release create "${{ github.ref_name }}" --title "DevOps Task Forge $v" --notes-file notes.md `
             "DevOpsTaskForge-$v.exe" "DevOpsTaskForge-$v-needs-dotnet11.exe"

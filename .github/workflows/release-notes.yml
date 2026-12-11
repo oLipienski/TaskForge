@@ -1,0 +1,36 @@
+name: Release notes
+
+# Keeps the text of every GitHub release in step with CHANGELOG.md: editing the changelog on main
+# rewrites the notes of the releases it has a section for. Downloads are not touched.
+on:
+  push:
+    branches: [main]
+    paths:
+      - CHANGELOG.md
+      - .github/scripts/release-notes.ps1
+      - .github/workflows/release-notes.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update the notes of each release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tags = gh release list --limit 200 --json tagName --jq '.[].tagName'
+          foreach ($tag in $tags) {
+            $version = $tag.TrimStart('v')
+            pwsh -File .github/scripts/release-notes.ps1 -Version $version -OutFile notes.md
+            if ($LASTEXITCODE -ne 0) { Write-Host "$tag has no changelog section, left as it is"; $global:LASTEXITCODE = 0; continue }
+            gh release edit $tag --notes-file notes.md
+            if ($LASTEXITCODE -ne 0) { throw "Could not update the notes of $tag" }
+            Write-Host "$tag updated"
+          }

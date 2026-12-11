@@ -106,7 +106,7 @@ Intermediate build files go to a short folder under `%TEMP%\dtf` (see `Directory
 
 ## Release
 
-Push a tag such as `v1.2.0.0`. The [release workflow](.github/workflows/release.yml) builds both versions and publishes a GitHub release with the two exes.
+Add a section for the new version to [CHANGELOG.md](CHANGELOG.md), then push a tag such as `v1.3.0.0`. The [release workflow](.github/workflows/release.yml) builds both versions and publishes a GitHub release with the two exes and that section as its notes. Editing the changelog later updates the notes of the existing releases.
 
 ## Project layout
 
