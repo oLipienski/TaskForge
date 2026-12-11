@@ -3,6 +3,12 @@
 What changed in each release of DevOps Task Forge. The section for a version is also shown on its
 [GitHub release](../../releases).
 
+## 1.2.1.0 - 2026-12-11
+
+### Fixed
+- Selected rows in the list are now highlighted in blue, in light and dark mode, so you can see what "Graph of N selected" will include.
+- Rows with unsaved changes (yellow) and rows whose save failed (red) show their colour again; it was not being painted.
+
 ## 1.2.0.0 - 2026-12-11
 
 ### Added

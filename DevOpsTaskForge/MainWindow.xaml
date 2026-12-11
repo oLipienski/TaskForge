@@ -144,23 +144,27 @@
                         <Setter Property="Focusable" Value="False"/>
                         <Setter Property="Foreground" Value="{l:Th #1F2328}"/>
                         <Setter Property="Background" Value="Transparent"/>
-                    </Style>
-                </DataGrid.CellStyle>
-                <DataGrid.RowStyle>
-                    <Style TargetType="DataGridRow">
                         <Style.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
+                            <!-- Row colours are painted on the cells (a row's own background does not show here).
+                                 Later triggers win: hover, changed, failed, then selected. -->
+                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
                                 <Setter Property="Background" Value="{l:Th #F6F8FA}"/>
-                            </Trigger>
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsDirty}" Value="True">
                                 <Setter Property="Background" Value="{l:Th #FFF8E1}"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding HasError}" Value="True">
                                 <Setter Property="Background" Value="{l:Th #FDECEC}"/>
                             </DataTrigger>
+                            <!-- A selected row shows as selected even when changed or failed; the marker in the
+                                 first column still says which. -->
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="{l:Th #D6E8FB}"/>
+                                <Setter Property="Foreground" Value="{l:Th #1F2328}"/>
+                            </Trigger>
                         </Style.Triggers>
                     </Style>
-                </DataGrid.RowStyle>
+                </DataGrid.CellStyle>
 
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Width="26" CanUserResize="False">

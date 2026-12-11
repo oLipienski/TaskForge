@@ -16,7 +16,7 @@ public static class Theme
     {
         // surfaces
         ["#FFFFFF"] = "#1E1F22", ["#F5F6F8"] = "#17181A", ["#FAFBFC"] = "#232529", ["#F6F8FA"] = "#2A2D31",
-        ["#F1F3F5"] = "#2A2D31", ["#ECEEF1"] = "#2E3136", ["#EEF6FF"] = "#1D3350",
+        ["#F1F3F5"] = "#2A2D31", ["#ECEEF1"] = "#2E3136", ["#EEF6FF"] = "#1D3350", ["#D6E8FB"] = "#1F4268",
         // lines and borders
         ["#E1E4E8"] = "#3A3D43", ["#C9CED6"] = "#555B64", ["#D5D9E0"] = "#4A4F57", ["#D0D0D0"] = "#6B6B6B",
         // text
