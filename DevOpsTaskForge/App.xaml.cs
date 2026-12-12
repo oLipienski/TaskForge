@@ -30,8 +30,25 @@ public partial class App : Application
         var icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/app.ico"));
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
         {
-            if (sender is Window { Icon: null } window) window.Icon = icon;
+            if (sender is not Window window) return;
+            window.Icon ??= icon;
+            // With the app's own frame, a window sized to its content is measured once too early.
+            if (window.SizeToContent != SizeToContent.Manual)
+            {
+                var mode = window.SizeToContent;
+                window.SizeToContent = SizeToContent.Manual;
+                window.SizeToContent = mode;
+            }
         }));
+
+        // The buttons of the app's own title bar (style "AppWindow" in App.xaml).
+        void Bind(System.Windows.Input.RoutedCommand command, Action<Window> action) =>
+            System.Windows.Input.CommandManager.RegisterClassCommandBinding(typeof(Window),
+                new System.Windows.Input.CommandBinding(command, (sender, _) => action((Window)sender)));
+        Bind(SystemCommands.MinimizeWindowCommand, SystemCommands.MinimizeWindow);
+        Bind(SystemCommands.MaximizeWindowCommand, SystemCommands.MaximizeWindow);
+        Bind(SystemCommands.RestoreWindowCommand, SystemCommands.RestoreWindow);
+        Bind(SystemCommands.CloseWindowCommand, SystemCommands.CloseWindow);
         base.OnStartup(e);
     }
 }

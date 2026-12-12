@@ -7,7 +7,14 @@ using System.Text.Json;
 namespace AdoMyTasks;
 
 /// <summary>A newer release found on GitHub, with the download that matches this build.</summary>
-public sealed record UpdateInfo(Version Version, string AssetName, string DownloadUrl, long Size, string? Sha256, string PageUrl);
+public sealed record UpdateInfo(Version Version, string AssetName, string DownloadUrl, long Size, string? Sha256, string PageUrl)
+{
+    /// <summary>What changed in each release newer than this build, newest first (from the releases' notes).</summary>
+    public IReadOnlyList<ReleaseNotes> Notes { get; init; } = [];
+}
+
+/// <summary>One release's changelog, as written in its notes on GitHub.</summary>
+public sealed record ReleaseNotes(Version Version, string Text);
 
 /// <summary>
 /// Updates the app from the project's GitHub releases: finds the latest release, downloads the exe
@@ -78,10 +85,59 @@ public static class Updater
                 var digest = asset.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
                 return new UpdateInfo(latest, name, url, asset.GetProperty("size").GetInt64(),
                     digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..] : null,
-                    release.TryGetProperty("html_url", out var page) ? page.GetString() ?? ReleasesPage : ReleasesPage);
+                    release.TryGetProperty("html_url", out var page) ? page.GetString() ?? ReleasesPage : ReleasesPage)
+                {
+                    Notes = await NotesSinceAsync(pretendCurrent ?? Current, latest, release),
+                };
             }
 
         throw new InvalidOperationException($"Version {latest} is out, but it has no download for this kind of build. Get it from {ReleasesPage}.");
+    }
+
+    /// <summary>
+    /// The changelog of every release after <paramref name="current"/>, newest first. Someone several
+    /// versions behind sees all of them. If the list of releases cannot be read, only the latest one's.
+    /// </summary>
+    private static async Task<IReadOnlyList<ReleaseNotes>> NotesSinceAsync(Version current, Version latest, JsonElement latestRelease)
+    {
+        var notes = new List<ReleaseNotes>();
+        void Add(JsonElement release)
+        {
+            var tag = release.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
+            if (!Version.TryParse(tag.TrimStart('v', 'V'), out var parsed)) return;
+            var version = Normalise(parsed);
+            if (version <= current || version > latest || notes.Any(n => n.Version == version)) return;
+            if (release.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.True) return;
+            var text = CleanNotes(release.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString() ?? "" : "");
+            if (text.Length > 0) notes.Add(new ReleaseNotes(version, text));
+        }
+
+        try
+        {
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var response = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases?per_page=30", cancel.Token);
+            if (response.IsSuccessStatusCode)
+            {
+                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancel.Token));
+                foreach (var release in doc.RootElement.EnumerateArray()) Add(release);
+            }
+        }
+        catch (Exception)
+        {
+            // the latest release's own notes below are enough to show something
+        }
+        Add(latestRelease);
+        return notes.OrderByDescending(n => n.Version).ToList();
+    }
+
+    /// <summary>The "What's changed" part of a release's notes, without the heading and the Downloads section.</summary>
+    public static string CleanNotes(string body)
+    {
+        var lines = body.Replace("\r", "").Split('\n').ToList();
+        var downloads = lines.FindIndex(l => l.TrimStart('#', ' ').StartsWith("Downloads", StringComparison.OrdinalIgnoreCase) && l.StartsWith('#'));
+        if (downloads >= 0) lines = lines.Take(downloads).ToList();
+        lines.RemoveAll(l => l.StartsWith('#') && l.TrimStart('#', ' ').StartsWith("What's changed", StringComparison.OrdinalIgnoreCase));
+        return string.Join('\n', lines).Trim();
     }
 
     /// <summary>Downloads the update, puts it in place of the running exe and starts it. The caller then closes the app.</summary>

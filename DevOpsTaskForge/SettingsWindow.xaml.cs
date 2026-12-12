@@ -67,7 +67,7 @@ public partial class SettingsWindow : Window
 
         _buttonLabel = SaveBtn.Content as string ?? "Connect";
         SaveBtn.IsEnabled = false;
-        SaveBtn.Content = "Checking…";
+        SaveBtn.Content = Busy.Inline("Checking…", 12, SaveBtn.Foreground, muted: false);
         ErrorText.Visibility = Visibility.Collapsed;
         try
         {

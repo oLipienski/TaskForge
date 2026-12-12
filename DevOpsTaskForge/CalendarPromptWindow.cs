@@ -99,6 +99,7 @@ public static class CalendarPromptWindow
 
         var window = new Window
         {
+            Style = (Style)Application.Current.FindResource("AppWindow"),
             Title = "Meetings", Owner = owner, Content = root, Width = 560, SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Wi.Frozen("#FFFFFF"), Foreground = Wi.Frozen("#1F2328"), FontFamily = new FontFamily("Segoe UI"), FontSize = 13,
@@ -111,6 +112,7 @@ public static class CalendarPromptWindow
             save.IsEnabled = false;
             status.Foreground = muted;
             status.Text = "Checking the calendar link…";
+            using var checking = Busy.On(save, "Checking…");
             try
             {
                 if (!MeetingCalendar.TryNormaliseUrl(linkBox.Text, out var uri))

@@ -47,5 +47,142 @@
             <Setter Property="Foreground" Value="{l:Th #FEFEFE}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
+        <!-- Custom window frame: the app draws its own title bar instead of the standard Windows one. -->
+        <Style x:Key="CaptionBtn" TargetType="Button">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#33808080"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="#55808080"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CaptionCloseBtn" TargetType="Button" BasedOn="{StaticResource CaptionBtn}">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#E81123"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="#B50E1C"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="AppWindow" TargetType="Window">
+            <Setter Property="WindowChrome.WindowChrome">
+                <Setter.Value>
+                    <WindowChrome CaptionHeight="36" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1"
+                                  CornerRadius="0" UseAeroCaptionButtons="False"/>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Window">
+                        <Border x:Name="Frame" Background="{TemplateBinding Background}">
+                            <DockPanel>
+                                <Grid x:Name="TitleBar" DockPanel.Dock="Top" Height="36">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,150,0">
+                                        <Image Source="{TemplateBinding Icon}" Width="16" Height="16" Margin="0,0,9,0"
+                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        <TextBlock x:Name="TitleText" Text="{TemplateBinding Title}" FontSize="12"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button x:Name="MinBtn" Style="{StaticResource CaptionBtn}" Content="&#xE921;" ToolTip="Minimise"
+                                                Command="{x:Static SystemCommands.MinimizeWindowCommand}"/>
+                                        <Button x:Name="MaxBtn" Style="{StaticResource CaptionBtn}" Content="&#xE922;" ToolTip="Maximise"
+                                                Command="{x:Static SystemCommands.MaximizeWindowCommand}"/>
+                                        <Button x:Name="RestoreBtn" Style="{StaticResource CaptionBtn}" Content="&#xE923;" ToolTip="Restore"
+                                                Command="{x:Static SystemCommands.RestoreWindowCommand}" Visibility="Collapsed"/>
+                                        <Button Style="{StaticResource CaptionCloseBtn}" Content="&#xE8BB;" ToolTip="Close"
+                                                Command="{x:Static SystemCommands.CloseWindowCommand}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <AdornerDecorator>
+                                    <ContentPresenter/>
+                                </AdornerDecorator>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="WindowState" Value="Maximized">
+                                <!-- A maximised window hangs over the screen edge by its resize border. -->
+                                <Setter TargetName="Frame" Property="Padding" Value="7"/>
+                                <Setter TargetName="MaxBtn" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="RestoreBtn" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="ResizeMode" Value="NoResize">
+                                <Setter TargetName="MinBtn" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="MaxBtn" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="RestoreBtn" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <Trigger Property="IsActive" Value="False">
+                                <Setter TargetName="TitleBar" Property="Opacity" Value="0.55"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Main window: no separate title row. Its toolbar is the title bar, and the window buttons sit at
+             the toolbar's right end (the toolbar leaves 138 px free for them). -->
+        <Style x:Key="AppWindowMerged" TargetType="Window">
+            <Setter Property="WindowChrome.WindowChrome">
+                <Setter.Value>
+                    <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1"
+                                  CornerRadius="0" UseAeroCaptionButtons="False"/>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Window">
+                        <Border x:Name="Frame" Background="{TemplateBinding Background}">
+                            <Grid>
+                                <AdornerDecorator>
+                                    <ContentPresenter/>
+                                </AdornerDecorator>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Height="44">
+                                    <Button Style="{StaticResource CaptionBtn}" Content="&#xE921;" ToolTip="Minimise"
+                                            Command="{x:Static SystemCommands.MinimizeWindowCommand}"/>
+                                    <Button x:Name="MaxBtn" Style="{StaticResource CaptionBtn}" Content="&#xE922;" ToolTip="Maximise"
+                                            Command="{x:Static SystemCommands.MaximizeWindowCommand}"/>
+                                    <Button x:Name="RestoreBtn" Style="{StaticResource CaptionBtn}" Content="&#xE923;" ToolTip="Restore"
+                                            Command="{x:Static SystemCommands.RestoreWindowCommand}" Visibility="Collapsed"/>
+                                    <Button Style="{StaticResource CaptionCloseBtn}" Content="&#xE8BB;" ToolTip="Close"
+                                            Command="{x:Static SystemCommands.CloseWindowCommand}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="WindowState" Value="Maximized">
+                                <Setter TargetName="Frame" Property="Padding" Value="7"/>
+                                <Setter TargetName="MaxBtn" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="RestoreBtn" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Application.Resources>
 </Application>

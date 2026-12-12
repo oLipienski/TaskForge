@@ -100,6 +100,11 @@ public sealed class WorkItemRow : Observable
     public string Type { get; private set; } = "";
     public string Project { get; private set; } = "";
     public string Iteration { get; private set; } = "";
+
+    /// <summary>The iteration as a group heading: "Project › Sprint 3", or "Project › no sprint" for the backlog.</summary>
+    public string Sprint => Iteration.Length == 0 || Iteration == Project
+        ? $"{Project} › no sprint"
+        : Iteration.Replace("\\", " › ");
     /// <summary>Display name of the assignee; empty when nobody is assigned.</summary>
     public string AssignedTo { get; private set; } = "";
     public string AssignedToText => AssignedTo.Length > 0 ? AssignedTo : "Unassigned";

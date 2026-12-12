@@ -2,9 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:AdoMyTasks.Theming;assembly=DevOpsTaskForge.Theming"
+        xmlns:a="clr-namespace:AdoMyTasks"
         Title="DevOps Task Forge" Height="720" Width="1440" MinWidth="960" MinHeight="420"
         Background="{l:Th #F5F6F8}" Foreground="{l:Th #1F2328}" FontFamily="Segoe UI" FontSize="13"
-        WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Style="{StaticResource AppWindowMerged}">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVis"/>
 
@@ -35,9 +36,10 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- Toolbar -->
+        <!-- Toolbar, which is also the window's title bar: empty parts of it drag the window, and the
+             window buttons (style AppWindowMerged) cover the 138 px left free at its right end. -->
         <Border DockPanel.Dock="Top" Background="{l:Th #FFFFFF}" BorderBrush="{StaticResource Line}"
-                BorderThickness="0,0,0,1" Padding="16,10">
+                BorderThickness="0,0,0,1" Padding="12,0,146,0" Height="44">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -47,36 +49,35 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="DevOps Task Forge" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="OrgText" Margin="10,3,0,0" Foreground="{StaticResource Muted}"
+                    <Image Source="/app.ico" Width="18" Height="18" Margin="0,0,9,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="DevOps Task Forge" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="OrgText" Margin="10,0,0,0" Foreground="{StaticResource Muted}"
                                VerticalAlignment="Center"/>
                 </StackPanel>
-                <Grid Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center">
-                    <TextBox x:Name="SearchBox" Padding="6,5" BorderBrush="{l:Th #C9CED6}"
+                <Grid Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <TextBox x:Name="SearchBox" Padding="6,4" BorderBrush="{l:Th #C9CED6}"
                              TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown"
                              ToolTip="Filters your list by title, ID, type, project, state or iteration. Type a work item ID and press Enter to open any work item, even one that is not assigned to you."/>
                     <TextBlock x:Name="SearchHint" IsHitTestVisible="False" Margin="9,0,8,0"
                                VerticalAlignment="Center" Foreground="{l:Th #98A2B3}" TextTrimming="CharacterEllipsis"
                                Text="Filter by title, ID, type, project, state… or type an ID + Enter to open any item"/>
                 </Grid>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button x:Name="OpenIdBtn" Style="{StaticResource Btn}" Visibility="Collapsed"
                             Click="OpenId_Click" ToolTip="Open this work item, even if it is not assigned to you (Enter)"/>
-                    <CheckBox x:Name="ShowClosed" Content="Show closed" Margin="16,0,8,0"
-                              VerticalAlignment="Center" Click="ShowClosed_Click"/>
                 </StackPanel>
-                <StackPanel Grid.Column="4" Orientation="Horizontal">
-                    <Button x:Name="GraphBtn" Content="Dependency graph" Style="{StaticResource Btn}"
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button x:Name="GraphBtn" Content="Dependency graph" Style="{StaticResource Btn}" Padding="12,4"
                             Click="Graph_Click" ToolTip="Show how your work items are linked to each other and to other work"/>
-                    <Button x:Name="RefreshBtn" Content="Refresh" Style="{StaticResource Btn}"
+                    <Button x:Name="RefreshBtn" Content="Refresh" Style="{StaticResource Btn}" Padding="12,4"
                             Click="Refresh_Click" ToolTip="Reload from Azure DevOps (F5)"/>
-                    <Button x:Name="DiscardBtn" Content="Discard" Style="{StaticResource Btn}"
+                    <Button x:Name="DiscardBtn" Content="Discard" Style="{StaticResource Btn}" Padding="12,4"
                             Click="Discard_Click" IsEnabled="False"/>
-                    <Button x:Name="SaveBtn" Content="Save" Style="{StaticResource PrimaryBtn}"
+                    <Button x:Name="SaveBtn" Content="Save" Style="{StaticResource PrimaryBtn}" Padding="12,4"
                             Click="Save_Click" IsEnabled="False" ToolTip="Save changes to Azure DevOps (Ctrl+S)"/>
-                    <Button x:Name="UpdateBtn" Style="{StaticResource PrimaryBtn}" Click="Update_Click"
+                    <Button x:Name="UpdateBtn" Style="{StaticResource PrimaryBtn}" Padding="12,4" Click="Update_Click"
                             Visibility="Collapsed"/>
-                    <Button x:Name="SettingsBtn" Style="{StaticResource Btn}" Click="Options_Click">
+                    <Button x:Name="SettingsBtn" Style="{StaticResource Btn}" Padding="12,4" Click="Options_Click">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse x:Name="ConnDot" Width="8" Height="8" Fill="{l:Th #B2B2B2}" Margin="0,1,7,0"
                                      VerticalAlignment="Center"/>
@@ -107,6 +108,11 @@
                     <ComboBox x:Name="TypeFilter" Width="140" Margin="0,0,8,0" SelectionChanged="Filter_Changed"/>
                     <ComboBox x:Name="AssigneeFilter" Width="190" Margin="0,0,8,0" SelectionChanged="Filter_Changed"
                               Visibility="Collapsed"/>
+                    <CheckBox x:Name="ShowClosed" Content="Show closed" Margin="8,0,8,0"
+                              VerticalAlignment="Center" Click="ShowClosed_Click"/>
+                    <CheckBox x:Name="GroupBySprint" Content="Group by sprint" Margin="8,0,8,0"
+                              VerticalAlignment="Center" Click="GroupBySprint_Click"
+                              ToolTip="Show the list under a heading per sprint (iteration). Sorting then applies inside each sprint."/>
                     <Button x:Name="ClearFiltersBtn" Content="Clear filters" Style="{StaticResource Btn}" Margin="4,0,0,0"
                             Padding="10,4" Click="ClearFilters_Click" Visibility="Collapsed"/>
                 </StackPanel>
@@ -116,7 +122,10 @@
         <!-- Status bar -->
         <Border DockPanel.Dock="Bottom" Background="{l:Th #FFFFFF}" BorderBrush="{StaticResource Line}"
                 BorderThickness="0,1,0,0" Padding="16,6">
-            <TextBlock x:Name="StatusText" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+            <DockPanel>
+                <a:Spinner x:Name="StatusSpinner" DockPanel.Dock="Left" Size="13" Margin="0,0,8,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="StatusText" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
         </Border>
 
         <Grid>
@@ -127,6 +136,7 @@
                       RowBackground="{l:Th #FFFFFF}" MinRowHeight="34" SelectionMode="Extended"
                       SelectionChanged="ItemsGrid_SelectionChanged"
                       SelectionUnit="FullRow" VirtualizingPanel.VirtualizationMode="Standard"
+                      VirtualizingPanel.IsVirtualizingWhenGrouping="False"
                       HorizontalScrollBarVisibility="Auto">
                 <DataGrid.ColumnHeaderStyle>
                     <Style TargetType="DataGridColumnHeader">
@@ -136,6 +146,56 @@
                         <Setter Property="Background" Value="{l:Th #FAFBFC}"/>
                         <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
                         <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                        <!-- Own template: the standard header stops drawing its sort arrow once it has a custom background. -->
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="DataGridColumnHeader">
+                                    <Grid>
+                                        <Border x:Name="Back" Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                Padding="{TemplateBinding Padding}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                                                <TextBlock x:Name="SortArrow" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                           FontSize="9" FontWeight="Normal" Margin="6,2,0,0" VerticalAlignment="Center"
+                                                           Foreground="{StaticResource Accent}" Visibility="Collapsed"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Thumb x:Name="PART_LeftHeaderGripper" HorizontalAlignment="Left" Width="6" Cursor="SizeWE">
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                        <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Width="6" Cursor="SizeWE">
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="SortDirection" Value="Ascending">
+                                            <Setter TargetName="SortArrow" Property="Text" Value="&#xE70E;"/>
+                                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
+                                            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                        </Trigger>
+                                        <Trigger Property="SortDirection" Value="Descending">
+                                            <Setter TargetName="SortArrow" Property="Text" Value="&#xE70D;"/>
+                                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
+                                            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                        </Trigger>
+                                        <MultiTrigger>
+                                            <MultiTrigger.Conditions>
+                                                <Condition Property="IsMouseOver" Value="True"/>
+                                                <Condition Property="CanUserSort" Value="True"/>
+                                            </MultiTrigger.Conditions>
+                                            <Setter TargetName="Back" Property="Background" Value="{l:Th #ECEEF1}"/>
+                                            <Setter Property="Cursor" Value="Hand"/>
+                                        </MultiTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
                     </Style>
                 </DataGrid.ColumnHeaderStyle>
                 <DataGrid.CellStyle>
@@ -165,6 +225,50 @@
                         </Style.Triggers>
                     </Style>
                 </DataGrid.CellStyle>
+                <!-- Headings used when "Group by sprint" is ticked; click one to fold its rows away.
+                     Rows inside groups are not recycled (with recycling the dark theme squashes the columns),
+                     so a long list starts with its sprints folded: the grid's Tag says whether to start open. -->
+                <DataGrid.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.ContainerStyle>
+                            <Style TargetType="GroupItem">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="GroupItem">
+                                            <StackPanel>
+                                                <ToggleButton x:Name="Fold" Cursor="Hand" Focusable="False" HorizontalAlignment="Left"
+                                                              MinWidth="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                              IsChecked="{Binding Tag, RelativeSource={RelativeSource AncestorType=DataGrid}, Mode=OneTime}"
+                                                              HorizontalContentAlignment="Stretch">
+                                                    <ToggleButton.Template>
+                                                        <ControlTemplate TargetType="ToggleButton">
+                                                            <Border Background="{l:Th #F5F6F8}" BorderBrush="{StaticResource Line}"
+                                                                    BorderThickness="0,0,0,1" Padding="12,7">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock x:Name="Chevron" Text="&#xE70D;" FontSize="9" Margin="0,2,10,0"
+                                                                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                                               VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{l:Th #1F2328}"/>
+                                                                    <TextBlock Text="{Binding ItemCount}" Margin="10,0,0,0" Foreground="{StaticResource Muted}"/>
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsChecked" Value="False">
+                                                                    <Setter TargetName="Chevron" Property="Text" Value="&#xE76C;"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </ToggleButton.Template>
+                                                </ToggleButton>
+                                                <ItemsPresenter Visibility="{Binding IsChecked, ElementName=Fold, Converter={StaticResource BoolVis}}"/>
+                                            </StackPanel>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </GroupStyle.ContainerStyle>
+                    </GroupStyle>
+                </DataGrid.GroupStyle>
 
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Width="26" CanUserResize="False">
@@ -208,7 +312,7 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="Title" Width="*" MinWidth="200" SortMemberPath="Title">
+                    <DataGridTemplateColumn x:Name="TitleCol" Header="Title" Width="*" MinWidth="200" SortMemberPath="Title">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock ToolTip="{Binding Title}" Style="{StaticResource CellText}">
@@ -338,6 +442,10 @@
                     </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
+
+            <!-- While the list loads or saves: keeps clicks off the list and shows what is happening.
+                 The list itself is not disabled, because disabled boxes repaint in a paler colour. -->
+            <Border x:Name="BusyOverlay" Background="Transparent" Visibility="Collapsed"/>
 
             <!-- Shown until a connection is configured -->
             <Border x:Name="ConnectPanel" Background="{l:Th #F5F6F8}" Visibility="Collapsed">

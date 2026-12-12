@@ -207,6 +207,7 @@ public static class OptionsWindow
 
         var window = new Window
         {
+            Style = (Style)Application.Current.FindResource("AppWindow"),
             Title = "Options", Owner = owner, Content = root, Width = 560, SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Wi.Frozen("#FFFFFF"), Foreground = Wi.Frozen("#1F2328"), FontFamily = new FontFamily("Segoe UI"), FontSize = 13, UseLayoutRounding = true,
@@ -222,6 +223,7 @@ public static class OptionsWindow
                 save.IsEnabled = false;
                 linkStatus.Foreground = muted;
                 linkStatus.Text = "Checking the calendar link…";
+                using var checking = Busy.On(save, "Checking…");
                 try
                 {
                     if (!MeetingCalendar.TryNormaliseUrl(newLink, out var uri))

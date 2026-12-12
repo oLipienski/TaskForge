@@ -3,6 +3,27 @@
 What changed in each release of DevOps Task Forge. The section for a version is also shown on its
 [GitHub release](../../releases).
 
+## 1.3.0.0 - 2026-12-12
+
+### Added
+- **Group by sprint**: a tick box in the filter row groups the list under sprint headings with the number of items in each. Click a heading to fold it; lists of more than 150 items start folded.
+- **Changelog in the update question**: when a newer version is found, the dialog shows what changed in every release since yours.
+- **Sort arrows**: the column the list is sorted by is marked with an arrow showing the direction.
+- **Remembered view**: the sort, the project, state, type and assignee filters, "Show closed", "Group by sprint" and the chosen list are kept between runs. The search box is not.
+- **Loading indicators**: spinners show while work items, comments, time tracking, links, the calendar or an update are loading, and while a save or a connection check is running.
+
+### Changed
+- **New window frame**: every window has its own title bar that matches the light or dark theme, instead of the standard Windows one.
+- **More compact windows**: the search box and buttons of the main window, and the buttons of the detail and graph windows, are now in the title bar.
+- The list is sorted by ID, newest first, until you choose another order.
+- "Show closed" moved to the filter row.
+
+### Fixed
+- The list no longer flashes white while it refreshes or saves, which was most visible in dark mode.
+
+### Notes
+- Hovering the maximise button no longer shows the Windows 11 snap layouts; dragging a window to a screen edge and Win+arrow keys still work.
+
 ## 1.2.1.0 - 2026-12-11
 
 ### Fixed

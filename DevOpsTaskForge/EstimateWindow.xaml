@@ -4,7 +4,7 @@
         xmlns:l="clr-namespace:AdoMyTasks.Theming;assembly=DevOpsTaskForge.Theming"
         Title="Estimate" Width="560" SizeToContent="Height" MaxHeight="760" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="{l:Th #FFFFFF}" Foreground="{l:Th #1F2328}" FontFamily="Segoe UI" FontSize="13"
-        UseLayoutRounding="True">
+        UseLayoutRounding="True" Style="{StaticResource AppWindow}">
     <DockPanel Margin="24,20,24,20">
         <StackPanel DockPanel.Dock="Top">
             <TextBlock x:Name="TypeText" Foreground="{StaticResource Muted}"/>

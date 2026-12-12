@@ -36,6 +36,8 @@ public partial class MainWindow : Window
         _view = CollectionViewSource.GetDefaultView(_rows);
         _view.Filter = o => Passes((WorkItemRow)o);
         ItemsGrid.ItemsSource = _view;
+        ItemsGrid.SizeChanged += (_, _) => FitTitleColumn();
+        RestoreView();
 
         Loaded += async (_, _) =>
         {
@@ -62,6 +64,107 @@ public partial class MainWindow : Window
     private bool _others;          // false: assigned to me; true: assigned to someone else or nobody
     private bool _settingFilters;  // true while the drop-downs are being filled from code
 
+    // ---------- remembered view: list, sort and filters as they were last left ----------
+
+    private readonly ViewState _viewState = ViewState.Load();
+
+    private void RestoreView()
+    {
+        _settingFilters = true;
+        _others = _viewState.Others;
+        ModeBox.SelectedIndex = _others ? 1 : 0;
+        ShowClosed.IsChecked = _viewState.ShowClosed;
+        GroupBySprint.IsChecked = _viewState.GroupBySprint;
+        _settingFilters = false;
+
+        // After ItemsSource is set: assigning it clears any earlier sort.
+        var direction = _viewState.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        _view.SortDescriptions.Clear();
+        _view.SortDescriptions.Add(new SortDescription(_viewState.SortBy, direction));
+        foreach (var column in ItemsGrid.Columns)
+            column.SortDirection = column.SortMemberPath == _viewState.SortBy ? direction : null;
+        ApplyGrouping();
+
+        // The grid applies a header click after this event, so read the result a moment later.
+        ItemsGrid.Sorting += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            ApplyGrouping(); // a header click drops the sprint order; put it back in front
+            if (_view.SortDescriptions.FirstOrDefault(s => s.PropertyName != SprintProperty) is not { PropertyName: not null } sort) return;
+            _viewState.SortBy = sort.PropertyName;
+            _viewState.SortDescending = sort.Direction == ListSortDirection.Descending;
+            _viewState.Save();
+        }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    private const string SprintProperty = nameof(WorkItemRow.Sprint);
+
+    /// <summary>
+    /// Groups the list by sprint when the box is ticked. The sprints themselves are ordered by name,
+    /// latest first with "no sprint" last; the column sort applies inside each sprint.
+    /// </summary>
+    private void ApplyGrouping()
+    {
+        var on = GroupBySprint.IsChecked == true;
+        if (on) FitTitleColumn(); // before the groups appear
+        var grouped = _view.GroupDescriptions.Count > 0;
+        var sorted = _view.SortDescriptions.Count > 0 && _view.SortDescriptions[0].PropertyName == SprintProperty;
+        if (on == grouped && on == sorted) return;
+        using (_view.DeferRefresh())
+        {
+            _view.GroupDescriptions.Clear();
+            for (var i = _view.SortDescriptions.Count - 1; i >= 0; i--)
+                if (_view.SortDescriptions[i].PropertyName == SprintProperty) _view.SortDescriptions.RemoveAt(i);
+            if (on)
+            {
+                _view.GroupDescriptions.Add(new PropertyGroupDescription(SprintProperty));
+                _view.SortDescriptions.Insert(0, new SortDescription(SprintProperty, ListSortDirection.Descending));
+            }
+        }
+        FitTitleColumn();
+    }
+
+    /// <summary>
+    /// Ungrouped, the Title column simply takes the space that is left. Grouped, that setting makes the
+    /// dark theme squash every column, so the Title column is given the left-over width in pixels instead
+    /// and kept up to date when the window or the visible columns change.
+    /// </summary>
+    private void FitTitleColumn()
+    {
+        if (GroupBySprint.IsChecked != true)
+        {
+            if (!TitleCol.Width.IsStar) TitleCol.Width = new DataGridLength(1, DataGridLengthUnitType.Star);
+            return;
+        }
+        var others = ItemsGrid.Columns.Where(c => c != TitleCol && c.Visibility == Visibility.Visible)
+            .Sum(c => c.Width.IsAbsolute ? c.Width.Value : c.ActualWidth);
+        var free = ItemsGrid.ActualWidth > 0 ? ItemsGrid.ActualWidth - others - SystemParameters.VerticalScrollBarWidth - 2 : 400;
+        var width = Math.Max(TitleCol.MinWidth, Math.Floor(free));
+        if (!TitleCol.Width.IsAbsolute || Math.Abs(TitleCol.Width.Value - width) > 0.5) TitleCol.Width = new DataGridLength(width);
+    }
+
+    private void GroupBySprint_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyGrouping();
+        RememberView();
+    }
+
+    private string? WantedFilter(ComboBox box) =>
+        box == ProjectFilter ? _viewState.Project : box == StateFilter ? _viewState.State
+        : box == TypeFilter ? _viewState.Type : _viewState.Assignee;
+
+    /// <summary>Called when the user (not the code) changed a filter, the list or Show closed.</summary>
+    private void RememberView()
+    {
+        _viewState.Others = _others;
+        _viewState.ShowClosed = ShowClosed.IsChecked == true;
+        _viewState.GroupBySprint = GroupBySprint.IsChecked == true;
+        _viewState.Project = Chosen(ProjectFilter);
+        _viewState.State = Chosen(StateFilter);
+        _viewState.Type = Chosen(TypeFilter);
+        if (_others) _viewState.Assignee = Chosen(AssigneeFilter);
+        _viewState.Save();
+    }
+
     /// <summary>A filter drop-down's choice, or null when it is on its first "All …" entry.</summary>
     private static string? Chosen(ComboBox box) => box.SelectedIndex > 0 ? box.SelectedItem as string : null;
 
@@ -83,7 +186,8 @@ public partial class MainWindow : Window
         _settingFilters = true;
         void Fill(ComboBox box, string all, IEnumerable<string> values, IEnumerable<string>? first = null)
         {
-            var keep = Chosen(box);
+            // The remembered choice comes back as soon as the loaded list contains it again.
+            var keep = Chosen(box) ?? WantedFilter(box);
             var items = new List<string> { all };
             items.AddRange(first ?? []);
             items.AddRange(values.Where(v => v.Length > 0).Distinct().OrderBy(v => v, StringComparer.CurrentCultureIgnoreCase));
@@ -99,6 +203,8 @@ public partial class MainWindow : Window
         AssigneeFilter.Visibility = AssignedCol.Visibility = _others ? Visibility.Visible : Visibility.Collapsed;
         ActiveCol.Visibility = _others ? Visibility.Collapsed : Visibility.Visible;
         _settingFilters = false;
+        ItemsGrid.Tag = _rows.Count <= 150; // sprint groups start open unless the list is long
+        FitTitleColumn(); // the visible columns differ between the two lists
         ApplyFilters();
     }
 
@@ -113,7 +219,9 @@ public partial class MainWindow : Window
 
     private void Filter_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (!_settingFilters && IsLoaded) ApplyFilters();
+        if (_settingFilters || !IsLoaded) return;
+        ApplyFilters();
+        RememberView();
     }
 
     private void ClearFilters_Click(object sender, RoutedEventArgs e)
@@ -122,6 +230,7 @@ public partial class MainWindow : Window
         foreach (var box in new[] { ProjectFilter, StateFilter, TypeFilter, AssigneeFilter }) box.SelectedIndex = 0;
         _settingFilters = false;
         ApplyFilters();
+        RememberView();
     }
 
     private async void Mode_Changed(object sender, SelectionChangedEventArgs e)
@@ -137,6 +246,7 @@ public partial class MainWindow : Window
             return;
         }
         _others = wantOthers;
+        RememberView();
         await LoadAsync();
     }
 
@@ -226,16 +336,11 @@ public partial class MainWindow : Window
     private async Task InstallUpdateAsync()
     {
         if (_update is not { } update || _updating) return;
-        var megabytes = update.Size / 1024.0 / 1024.0;
-        if (MessageBox.Show(this,
-                $"Version {update.Version} is available; you have {PretendVersion() ?? Updater.Current}.\n\n" +
-                $"Download it from GitHub ({megabytes:0.#} MB) and restart the app?" +
-                (Dirty.Any() ? "\n\nYour unsaved changes will be lost." : ""),
-                "Update", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-            return;
+        if (!UpdateWindow.Confirm(this, update, PretendVersion() ?? Updater.Current, Dirty.Any())) return;
 
         _updating = true;
         UpdateBtn.IsEnabled = false;
+        UpdateSpinner();
         try
         {
             var progress = new Progress<double>(p => UpdateBtn.Content = $"Downloading… {p:P0}");
@@ -246,6 +351,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _updating = false;
+            UpdateSpinner();
             UpdateBtn.IsEnabled = true;
             UpdateBtn.Content = $"Update to {update.Version}";
             MessageBox.Show(this, ex.Message, "Update", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -338,7 +444,9 @@ public partial class MainWindow : Window
             if (!others)
             {
                 // Meetings first: the time figures take them off.
-                await MeetingCalendar.EnsureLoadedAsync();
+                Background(+1);
+                try { await MeetingCalendar.EnsureLoadedAsync(); }
+                finally { Background(-1); }
                 if (MeetingCalendar.LastError is { } calendarError)
                     StatusText.Text += " · Calendar not read: " + calendarError;
                 _ = LoadTimesAsync(_rows.ToList(), _timesVersion);
@@ -373,7 +481,19 @@ public partial class MainWindow : Window
     {
         if (_client is not { } client) return;
         using var gate = new SemaphoreSlim(4);
-        await Task.WhenAll(rows.Select(async row =>
+        Background(+1);
+        try
+        {
+            await LoadTimesCoreAsync(rows, version, client, gate);
+        }
+        finally
+        {
+            Background(-1);
+        }
+    }
+
+    private Task LoadTimesCoreAsync(IReadOnlyList<WorkItemRow> rows, int version, AdoClient client, SemaphoreSlim gate) =>
+        Task.WhenAll(rows.Select(async row =>
         {
             await gate.WaitAsync();
             try
@@ -392,7 +512,6 @@ public partial class MainWindow : Window
                 gate.Release();
             }
         }));
-    }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
@@ -406,6 +525,7 @@ public partial class MainWindow : Window
             ShowClosed.IsChecked = ShowClosed.IsChecked != true; // put the tick back
             return;
         }
+        RememberView();
         await LoadAsync();
     }
 
@@ -497,10 +617,25 @@ public partial class MainWindow : Window
     private void SetBusy(bool busy, string status)
     {
         _busy = busy;
-        ItemsGrid.IsEnabled = !busy;
+        BusyOverlay.Child = busy ? AdoMyTasks.Busy.Pill(status) : null;
+        BusyOverlay.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        if (busy) Keyboard.ClearFocus(); // no typing into a list that is about to be replaced
         Cursor = busy ? Cursors.AppStarting : null;
         StatusText.Text = status;
         UpdateCommands();
+        UpdateSpinner();
+    }
+
+    // Work that goes on after the list is shown (reading the calendar, working out hours, downloading an update).
+    private int _background;
+
+    private void UpdateSpinner() =>
+        StatusSpinner.Visibility = _busy || _background > 0 || _updating ? Visibility.Visible : Visibility.Collapsed;
+
+    private void Background(int change)
+    {
+        _background += change;
+        UpdateSpinner();
     }
 
     private bool ConfirmLosingChanges(string action)

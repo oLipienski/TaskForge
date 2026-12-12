@@ -4,7 +4,7 @@
         xmlns:l="clr-namespace:AdoMyTasks.Theming;assembly=DevOpsTaskForge.Theming"
         Title="Azure DevOps connection" Width="480" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="{l:Th #FFFFFF}" Foreground="{l:Th #1F2328}" FontFamily="Segoe UI" FontSize="13"
-        ShowInTaskbar="False" UseLayoutRounding="True">
+        ShowInTaskbar="False" UseLayoutRounding="True" Style="{StaticResource AppWindow}">
     <StackPanel Margin="22">
         <Border x:Name="StatusBanner" CornerRadius="6" Padding="12,9" Margin="0,0,0,18">
             <DockPanel>

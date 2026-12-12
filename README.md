@@ -14,6 +14,7 @@ A Windows desktop app for working with Azure DevOps work items: see what is assi
 - **Estimates from Claude**: story points and hours for an item, editable before you apply them.
 - **Dependency graph** of parent/child, predecessor/successor and related links. Select several rows in the list (Ctrl+click or Shift+click) to graph only those.
 - **Options**: your working hours and days, the lunch break, the calendar link, dark mode, and the connection.
+- **Group by sprint** and sorting by any column. The app remembers the sort, filters and grouping you left the list with.
 - **Updates**: the app finds new releases on GitHub and installs them with one click.
 
 ## Install
@@ -27,7 +28,7 @@ Run it from wherever you like. The app is not code-signed, so Windows SmartScree
 
 ## Updates
 
-The app checks GitHub for a newer release each time it starts and, when there is one, asks whether to update. Answer No and an **Update to …** button stays in the toolbar; you are asked again at the next start. You can also check under Options → Check for updates. Updating downloads the matching exe from this repository's releases, checks it against the release's size and SHA-256 checksum, replaces the running exe and restarts. The app must be in a folder you can write to.
+The app checks GitHub for a newer release each time it starts and, when there is one, asks whether to update, showing what changed in every release since yours. Answer No and an **Update to …** button stays in the toolbar; you are asked again at the next start. You can also check under Options → Check for updates. Updating downloads the matching exe from this repository's releases, checks it against the release's size and SHA-256 checksum, replaces the running exe and restarts. The app must be in a folder you can write to.
 
 ## First start
 
@@ -87,6 +88,7 @@ Nothing is stored next to the exe.
 | Calendar link (optional) | Windows Credential Manager, entry `DevOpsTaskForge.Calendar` |
 | Hours annotations (how each task's worked hours were reached) | `%APPDATA%\DevOpsTaskForge\annotations.json`; never sent to Azure DevOps |
 | Working hours, lunch break, dark mode, and whether the calendar question was asked | `%APPDATA%\DevOpsTaskForge\options.json` |
+| Which list, sort order and filters you last used | `%APPDATA%\DevOpsTaskForge\view.json` |
 
 ## Build
 

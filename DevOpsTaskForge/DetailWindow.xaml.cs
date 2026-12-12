@@ -62,6 +62,7 @@ public partial class DetailWindow : Window
         GraphBtn.IsEnabled = BrowserBtn.IsEnabled = CommentBtn.IsEnabled = EstimateBtn.IsEnabled = false;
         ActiveBtn.IsEnabled = ResolveBtn.IsEnabled = CloseBtn.IsEnabled = false;
         TypeText.Text = $"Loading work item {_id}…";
+        HeaderSpinner.Visibility = Visibility.Visible;
 
         JsonElement item;
         try
@@ -75,6 +76,7 @@ public partial class DetailWindow : Window
             DocViewer.Document = NewDocument();
             DocViewer.Document.Blocks.Add(new Paragraph(new Run(ex.Message)) { Foreground = Wi.Frozen("#C62828") });
             Side.Children.Clear();
+            HeaderSpinner.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -98,7 +100,7 @@ public partial class DetailWindow : Window
         AddLongField(doc, item, fields, "Acceptance criteria", "Microsoft.VSTS.Common.AcceptanceCriteria");
         doc.Blocks.Add(Heading("Discussion"));
         _discussion = new Section();
-        _discussion.Blocks.Add(Note("Loading comments…"));
+        _discussion.Blocks.Add(new BlockUIContainer(Busy.Inline("Loading comments…")));
         doc.Blocks.Add(_discussion);
         DocViewer.Document = doc;
 
@@ -118,7 +120,14 @@ public partial class DetailWindow : Window
         GraphBtn.IsEnabled = BrowserBtn.IsEnabled = EstimateBtn.IsEnabled = true;
         UpdateCommentButton();
 
-        await Task.WhenAll(LoadCommentsAsync(), LoadTimeAsync(), LoadRelatedAsync(), LoadDevelopmentAsync());
+        try
+        {
+            await Task.WhenAll(LoadCommentsAsync(), LoadTimeAsync(), LoadRelatedAsync(), LoadDevelopmentAsync());
+        }
+        finally
+        {
+            HeaderSpinner.Visibility = Visibility.Collapsed;
+        }
     }
 
     private static FlowDocument NewDocument() => new()
@@ -257,17 +266,17 @@ public partial class DetailWindow : Window
 
         SideHeading("Time tracking");
         _timePanel.Children.Clear();
-        _timePanel.Children.Add(SideNote("Loading…"));
+        _timePanel.Children.Add(Busy.Inline("Loading…"));
         Side.Children.Add(_timePanel);
 
         SideHeading("Development");
         _devPanel.Children.Clear();
-        _devPanel.Children.Add(SideNote(_devLinks.Count == 0 ? "No branches, commits or pull requests linked." : "Loading…"));
+        _devPanel.Children.Add(_devLinks.Count == 0 ? SideNote("No branches, commits or pull requests linked.") : Busy.Inline("Loading…"));
         Side.Children.Add(_devPanel);
 
         SideHeading("Related work");
         _relatedPanel.Children.Clear();
-        _relatedPanel.Children.Add(SideNote(_workLinks.Count == 0 ? "No linked work items." : "Loading…"));
+        _relatedPanel.Children.Add(_workLinks.Count == 0 ? SideNote("No linked work items.") : Busy.Inline("Loading…"));
         Side.Children.Add(_relatedPanel);
     }
 
@@ -526,6 +535,7 @@ public partial class DetailWindow : Window
     {
         if (!_loaded || sender is not Button { Tag: string target }) return;
         ActiveBtn.IsEnabled = ResolveBtn.IsEnabled = CloseBtn.IsEnabled = false;
+        HeaderSpinner.Visibility = Visibility.Visible;
         var patch = System.Text.Json.JsonSerializer.Serialize(new object[]
         {
             new { op = "test", path = "/rev", value = _rev },
@@ -564,7 +574,8 @@ public partial class DetailWindow : Window
         var text = CommentBox.Text;
         if (!_loaded || string.IsNullOrWhiteSpace(text)) return;
         CommentBtn.IsEnabled = false;
-        CommentBox.IsEnabled = false;
+        CommentBox.IsReadOnly = true;
+        var adding = Busy.On(CommentBtn, "Adding…");
         try
         {
             await _client.AddCommentAsync(_project, _id, text);
@@ -578,7 +589,8 @@ public partial class DetailWindow : Window
         }
         finally
         {
-            CommentBox.IsEnabled = true;
+            adding.Dispose();
+            CommentBox.IsReadOnly = false;
             UpdateCommentButton();
         }
     }

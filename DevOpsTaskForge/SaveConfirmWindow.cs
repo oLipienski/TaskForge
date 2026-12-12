@@ -56,6 +56,7 @@ public static class SaveConfirmWindow
 
         var window = new Window
         {
+            Style = (Style)Application.Current.FindResource("AppWindow"),
             Title = "Save changes", Owner = owner, Content = root, Width = 480, MaxHeight = 520,
             SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Wi.Frozen("#FFFFFF"), Foreground = Wi.Frozen("#1F2328"),

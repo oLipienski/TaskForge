@@ -50,6 +50,8 @@ public partial class GraphWindow : Window
         StatusText.Text = "Loading links…";
         GraphCanvas.Children.Clear();
         EmptyText.Visibility = Visibility.Collapsed;
+        BusyOverlay.Child = Busy.Pill("Loading links…");
+        BusyOverlay.Visibility = Visibility.Visible;
         try
         {
             _data = await GraphData.LoadAsync(_client, _seeds, _hops);
@@ -60,6 +62,11 @@ public partial class GraphWindow : Window
             StatusText.Text = "";
             ShowEmpty("Could not load the links: " + ex.Message);
             return;
+        }
+        finally
+        {
+            BusyOverlay.Child = null;
+            BusyOverlay.Visibility = Visibility.Collapsed;
         }
         Redraw();
         _ = Dispatcher.BeginInvoke(new Action(Fit), System.Windows.Threading.DispatcherPriority.Loaded);
