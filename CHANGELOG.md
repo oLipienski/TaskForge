@@ -3,6 +3,16 @@
 What changed in each release of DevOps Task Forge. The section for a version is also shown on its
 [GitHub release](../../releases).
 
+## 1.4.0.0 - 2026-12-16
+
+### Added
+- **Offline mode**: each time a list loads, a copy is saved on your PC. When Azure DevOps cannot be loaded (no network, an outage, or a refused sign-in), the saved copy is shown instead, with an "Offline" badge in the title bar and a notice saying when the copy was saved and why the load failed.
+- While offline the list is read-only, "Hours since started" comes from the saved annotations, and the app checks every 30 seconds and reloads by itself when Azure DevOps answers again. "Try again" in the notice does it at once.
+
+### Notes
+- A copy exists only after the list has loaded once with this version.
+- Detail windows, the dependency graph and opening an item by ID still need the connection.
+
 ## 1.3.0.0 - 2026-12-12
 
 ### Added

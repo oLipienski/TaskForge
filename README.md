@@ -15,6 +15,7 @@ A Windows desktop app for working with Azure DevOps work items: see what is assi
 - **Dependency graph** of parent/child, predecessor/successor and related links. Select several rows in the list (Ctrl+click or Shift+click) to graph only those.
 - **Options**: your working hours and days, the lunch break, the calendar link, dark mode, and the connection.
 - **Group by sprint** and sorting by any column. The app remembers the sort, filters and grouping you left the list with.
+- **Offline mode**: the last loaded list is saved on your PC and shown, read-only, when Azure DevOps cannot be loaded. An "Offline" badge and a notice say so, and the app reconnects by itself.
 - **Updates**: the app finds new releases on GitHub and installs them with one click.
 
 ## Install
@@ -89,6 +90,7 @@ Nothing is stored next to the exe.
 | Hours annotations (how each task's worked hours were reached) | `%APPDATA%\DevOpsTaskForge\annotations.json`; never sent to Azure DevOps |
 | Working hours, lunch break, dark mode, and whether the calendar question was asked | `%APPDATA%\DevOpsTaskForge\options.json` |
 | Which list, sort order and filters you last used | `%APPDATA%\DevOpsTaskForge\view.json` |
+| The last loaded lists, for offline mode | `%APPDATA%\DevOpsTaskForge\offline\` |
 
 ## Build
 

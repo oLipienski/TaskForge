@@ -53,6 +53,16 @@ public partial class MainWindow : Window
             _ = Updater.CleanUpAsync();
         };
         Closing += OnClosing;
+
+        // For checking offline mode: "--offline" (or "--offline 40" for 40 seconds) pretends Azure DevOps is
+        // unreachable; "--cache-dir <folder>" reads and writes the offline copy somewhere else.
+        var args = Environment.GetCommandLineArgs();
+        var off = Array.IndexOf(args, "--offline");
+        if (off >= 0)
+            AdoClient.SimulateOutageUntil = off + 1 < args.Length && int.TryParse(args[off + 1], out var seconds)
+                ? DateTime.Now.AddSeconds(seconds) : DateTime.MaxValue;
+        var dir = Array.IndexOf(args, "--cache-dir");
+        if (dir >= 0 && dir + 1 < args.Length) OfflineCache.Folder = args[dir + 1];
         PreviewKeyDown += OnPreviewKeyDown;
     }
 
@@ -262,6 +272,7 @@ public partial class MainWindow : Window
         _client = null;
         _rows.Clear();
 
+        SetOffline(null);
         if (cred is null)
         {
             ConnectPanel.Visibility = Visibility.Visible;
@@ -359,6 +370,7 @@ public partial class MainWindow : Window
     }
 
     private string ConnectionStatus => _client is null ? "Not connected to Azure DevOps"
+        : _offline ? $"Offline: {_client.Org} could not be loaded"
         : _lastLoadOk ? $"Connected to {_client.Org}"
         : $"Connection to {_client.Org} saved, but the last load failed";
 
@@ -432,6 +444,15 @@ public partial class MainWindow : Window
                 _rows.Add(row);
             }
 
+            // Keep a copy for when Azure DevOps cannot be reached.
+            var types = new List<(string, string, TypeInfo)>();
+            foreach (var k in keys.Distinct())
+                types.Add((k.Project, k.Type, await client.GetTypeInfoAsync(k.Project, k.Type)));
+            var includesClosed = ShowClosed.IsChecked == true;
+            var org = client.Org;
+            _ = Task.Run(() => OfflineCache.Save(org, others, includesClosed, ids.Count >= limit, items, types));
+
+            SetOffline(null);
             _lastLoadOk = true;
             RebuildFilters();
             var whose = others ? "not assigned to you" : "assigned to you";
@@ -455,9 +476,104 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _lastLoadOk = false;
-            SetBusy(false, "Could not load: " + ex.Message);
+            // Whatever stopped the load (no network, Azure DevOps down, sign-in refused): fall back to the saved copy.
+            if (ex is AdoException && _client is { } current)
+                ShowOfflineCopy(current, others, ex.Message);
+            else
+                SetBusy(false, "Could not load: " + ex.Message);
         }
     }
+
+    // ---------- offline mode ----------
+
+    private bool _offline;
+    private System.Windows.Threading.DispatcherTimer? _offlineTimer;
+
+    /// <summary>Azure DevOps cannot be reached: show the last saved list, read-only.</summary>
+    private void ShowOfflineCopy(AdoClient client, bool others, string reason)
+    {
+        var copy = OfflineCache.Load(client.Org, others);
+        foreach (var row in _rows) row.PropertyChanged -= Row_PropertyChanged;
+        _rows.Clear();
+        ++_timesVersion;
+        if (copy != null)
+            foreach (var item in copy.Items)
+            {
+                try
+                {
+                    var f = item.GetProperty("fields");
+                    var row = new WorkItemRow(client.Org, item,
+                        copy.TypeFor(f.GetProperty(F.Project).GetString() ?? "", f.GetProperty(F.Type).GetString() ?? ""))
+                    { Editable = false };
+                    if (!others && Annotations.Get(client.Org, row.Id) is { } saved) row.ShowSavedHours(saved);
+                    _rows.Add(row);
+                }
+                catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
+                {
+                    // an item the saved copy holds in a shape this version cannot read
+                }
+            }
+
+        var whose = others ? "not assigned to you" : "assigned to you";
+        SetOffline(copy is null
+            ? $"Offline: the work items {whose} could not be loaded from Azure DevOps, and no copy has been saved on this PC yet. " +
+              "A copy is saved each time the list loads. Reason: " + reason
+            : $"Offline: showing the work items {whose} as saved {When(copy.SavedAt)}" +
+              (copy.IncludesClosed ? ", closed ones included" : "") +
+              ". They cannot be changed until Azure DevOps answers again; the app keeps checking. Reason: " + reason);
+        RebuildFilters();
+        SetBusy(false, copy is null ? "Offline, nothing saved to show"
+            : $"Offline · {_rows.Count} work item{(_rows.Count == 1 ? "" : "s")} from the copy saved {When(copy.SavedAt)}");
+    }
+
+    private static string When(DateTime saved) =>
+        saved.Date == DateTime.Today ? $"today at {saved:HH:mm}"
+        : saved.Date == DateTime.Today.AddDays(-1) ? $"yesterday at {saved:HH:mm}"
+        : $"on {saved:d MMM} at {saved:HH:mm}";
+
+    /// <summary>Shows or hides the offline notice; null means online.</summary>
+    private void SetOffline(string? notice)
+    {
+        _offline = notice != null;
+        OfflineBar.Visibility = OfflineBadge.Visibility = _offline ? Visibility.Visible : Visibility.Collapsed;
+        if (notice != null) OfflineText.Text = notice;
+
+        if (_offline && _offlineTimer is null)
+        {
+            _offlineTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            _offlineTimer.Tick += async (_, _) => await ReconnectIfBackAsync();
+            _offlineTimer.Start();
+        }
+        else if (!_offline && _offlineTimer != null)
+        {
+            _offlineTimer.Stop();
+            _offlineTimer = null;
+        }
+    }
+
+    private bool _probing;
+
+    /// <summary>While offline, checks quietly whether Azure DevOps answers again and reloads when it does.</summary>
+    private async Task ReconnectIfBackAsync()
+    {
+        if (!_offline || _busy || _probing || _client is not { } client) return;
+        _probing = true;
+        try
+        {
+            await client.ProbeAsync();
+        }
+        catch (AdoException)
+        {
+            return; // still not working
+        }
+        finally
+        {
+            _probing = false;
+        }
+        if (_offline && !_busy) await LoadAsync();
+    }
+
+    private async void OfflineRetry_Click(object sender, RoutedEventArgs e) => await LoadAsync();
 
     private int _timesVersion;
     private bool _lastLoadOk;
@@ -479,7 +595,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task LoadTimesAsync(IReadOnlyList<WorkItemRow> rows, int version)
     {
-        if (_client is not { } client) return;
+        if (_client is not { } client || _offline) return; // the history cannot be read offline
         using var gate = new SemaphoreSlim(4);
         Background(+1);
         try

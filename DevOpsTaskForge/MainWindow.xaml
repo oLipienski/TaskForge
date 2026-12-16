@@ -53,6 +53,11 @@
                     <TextBlock Text="DevOps Task Forge" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <TextBlock x:Name="OrgText" Margin="10,0,0,0" Foreground="{StaticResource Muted}"
                                VerticalAlignment="Center"/>
+                    <Border x:Name="OfflineBadge" Background="{l:Th #FFF4E0}" BorderBrush="{l:Th #D98E00}" BorderThickness="1"
+                            CornerRadius="9" Padding="8,1,8,2" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                            ToolTip="Azure DevOps could not be loaded. The list is the last one saved on this PC.">
+                        <TextBlock Text="Offline" FontSize="11" FontWeight="SemiBold" Foreground="{l:Th #D98E00}"/>
+                    </Border>
                 </StackPanel>
                 <Grid Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
                     <TextBox x:Name="SearchBox" Padding="6,4" BorderBrush="{l:Th #C9CED6}"
@@ -116,6 +121,18 @@
                     <Button x:Name="ClearFiltersBtn" Content="Clear filters" Style="{StaticResource Btn}" Margin="4,0,0,0"
                             Padding="10,4" Click="ClearFilters_Click" Visibility="Collapsed"/>
                 </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Offline notice -->
+        <Border x:Name="OfflineBar" DockPanel.Dock="Top" Background="{l:Th #FFF4E0}" BorderBrush="{l:Th #D98E00}"
+                BorderThickness="0,0,0,1" Padding="16,7" Visibility="Collapsed">
+            <DockPanel>
+                <Button x:Name="OfflineRetryBtn" DockPanel.Dock="Right" Content="Try again" Style="{StaticResource Btn}"
+                        Padding="10,3" Margin="12,0,0,0" Click="OfflineRetry_Click"/>
+                <TextBlock Text="&#xEB5E;" FontFamily="Segoe MDL2 Assets" Foreground="{l:Th #D98E00}" FontSize="14"
+                           VerticalAlignment="Center" Margin="0,0,9,0"/>
+                <TextBlock x:Name="OfflineText" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
 
@@ -346,6 +363,7 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding StateOptions}" Style="{DynamicResource CellCombo}"
+                                          IsHitTestVisible="{Binding Editable}" Focusable="{Binding Editable}"
                                           SelectedItem="{Binding State, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -355,7 +373,7 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <DockPanel Visibility="{Binding HasStoryPoints, Converter={StaticResource BoolVis}}">
-                                <TextBox Text="{Binding StoryPoints.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox Text="{Binding StoryPoints.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding ReadOnly}">
                                     <TextBox.Style>
                                         <Style TargetType="TextBox" BasedOn="{StaticResource CellNumber}">
                                             <Style.Triggers>
@@ -386,7 +404,7 @@
                     <DataGridTemplateColumn Header="Remaining (h)" Width="100" SortMemberPath="RemainingWork.Value">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBox Text="{Binding RemainingWork.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox Text="{Binding RemainingWork.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding ReadOnly}"
                                          Visibility="{Binding HasRemaining, Converter={StaticResource BoolVis}}">
                                     <TextBox.Style>
                                         <Style TargetType="TextBox" BasedOn="{StaticResource CellNumber}">
@@ -407,7 +425,7 @@
                     <DataGridTemplateColumn Header="Completed (h)" Width="104" SortMemberPath="CompletedWork.Value">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBox Text="{Binding CompletedWork.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox Text="{Binding CompletedWork.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding ReadOnly}"
                                          Visibility="{Binding HasCompleted, Converter={StaticResource BoolVis}}">
                                     <TextBox.Style>
                                         <Style TargetType="TextBox" BasedOn="{StaticResource CellNumber}">

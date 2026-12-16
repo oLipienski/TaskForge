@@ -56,6 +56,12 @@ public sealed class AdoClient : IDisposable
 
     public string Org { get; }
 
+    /// <summary>For testing offline mode ("--offline [seconds]"): requests fail as unreachable until this time.</summary>
+    public static DateTime? SimulateOutageUntil { get; set; }
+
+    /// <summary>Throws unless Azure DevOps answers. Used to notice that it is back.</summary>
+    public Task ProbeAsync() => SendAsync(HttpMethod.Get, "_apis/projects?$top=1&" + Api);
+
     public AdoClient(string org, string pat)
     {
         Org = org;
@@ -87,6 +93,9 @@ public sealed class AdoClient : IDisposable
     private async Task<JsonElement> SendAsync(HttpMethod method, string path, string? json = null,
         string contentType = "application/json")
     {
+        if (SimulateOutageUntil is { } until && DateTime.Now < until)
+            throw new AdoException("Could not reach Azure DevOps: simulated outage.", 0);
+
         for (var attempt = 0; ; attempt++)
         {
             using var req = new HttpRequestMessage(method, path);

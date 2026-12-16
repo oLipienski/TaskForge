@@ -94,6 +94,21 @@ public sealed class WorkItemRow : Observable
         Apply(item, info);
     }
 
+    /// <summary>False for rows shown from the offline copy: they cannot be changed.</summary>
+    public bool Editable { get; init; } = true;
+    public bool ReadOnly => !Editable;
+
+    private string? _savedHours, _savedHoursTip;
+
+    /// <summary>Offline: show the hours from the saved annotation, since the history cannot be read.</summary>
+    public void ShowSavedHours(Annotations.Entry entry)
+    {
+        _savedHours = TimeTracking.Hours(TimeSpan.FromHours(Math.Max(0, entry.InHours - entry.Lunch - entry.Meetings)));
+        _savedHoursTip = entry.Text + $"\n\nFrom the annotation saved {entry.SavedAt:d MMM HH:mm}; not updated while offline.";
+        Raise(nameof(ActiveText));
+        Raise(nameof(ActiveTip));
+    }
+
     public int Id { get; private set; }
     public int Rev { get; private set; }
     public string Title { get; private set; } = "";
@@ -199,7 +214,7 @@ public sealed class WorkItemRow : Observable
     }
 
     /// <summary>The Estimate button is offered when the item can store hours or story points.</summary>
-    public bool CanEstimate => HasOriginal || HasStoryPoints;
+    public bool CanEstimate => Editable && (HasOriginal || HasStoryPoints);
 
     public string EstimateTip =>
         "Ask Claude to estimate hours and story points for this item. Sends its title, description and discussion to Claude." +
@@ -253,7 +268,7 @@ public sealed class WorkItemRow : Observable
     }
 
     /// <summary>True when there is an estimate and this type of work item has a Completed Work field.</summary>
-    public bool CanSetHours => HasCompleted && ActiveHours != null;
+    public bool CanSetHours => Editable && HasCompleted && ActiveHours != null;
 
     public string? SetHoursTip => CanSetHours
         ? $"Set Completed (h) to {TimeTracking.Hours(_time!.ActiveWorking)}, the working time this item was Active, " +
@@ -305,14 +320,14 @@ public sealed class WorkItemRow : Observable
 
     public string ActiveText => _time switch
     {
-        null => "",
+        null => _savedHours ?? "",
         { WasEverActive: false } => "–",
         _ => TimeTracking.Hours(_time.ActiveWorking) + (_time.Running ? " ▸" : ""),
     };
 
     public string? ActiveTip => _time switch
     {
-        null => null,
+        null => _savedHoursTip,
         { WasEverActive: false } => "This item has never been Active.",
         _ => TimeTracking.BreakdownText(_time) + "\n" +
              (_time.NoteSavedAt is { } at ? $"Annotation saved in the app {at:d MMM yyyy HH:mm}, not posted to Azure DevOps\n" : "") + "\n" +
